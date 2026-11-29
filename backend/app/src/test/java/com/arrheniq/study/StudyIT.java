@@ -166,8 +166,9 @@ class StudyIT extends PostgresIntegrationTest {
         assertTrue(schedule.contains("\"label\":\"Initial\"") && schedule.contains("\"label\":\"36M\"")
                 && schedule.contains("\"calculatedDate\":\"" + start.plusMonths(36) + "\""), schedule);
         List<String> trail = auditTrail("STUDY", UUID.fromString(study));
-        assertTrue(trail.getLast().startsWith("SCHEDULE_GENERATE") && trail.getLast().contains("tp.36M.pullDate"),
+        assertTrue(trail.stream().anyMatch(a -> a.startsWith("SCHEDULE_GENERATE") && a.contains("tp.36M.pullDate")),
                 "schedule generation is audited: " + trail);
+        assertTrue(trail.getLast().startsWith("RESULTS_PLANNED"), "then the tests are planned: " + trail);
         assertTrue(body(call(manager, get("/api/v1/studies?productId=" + product))).contains("\"nextPullDate\":"),
                 "list shows the next pull");
     }
