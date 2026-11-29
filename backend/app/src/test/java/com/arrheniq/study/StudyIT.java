@@ -294,7 +294,8 @@ class StudyIT extends PostgresIntegrationTest {
         assertEquals(403, call(manager, get("/api/v1/scheduling-settings")).getResponse().getStatus());
         String list = body(call(admin, get("/api/v1/scheduling-settings")));
         String s1 = chunk(list, "\"siteCode\":\"S1\"");
-        assertTrue(s1.contains("\"sundayRule\":\"MOVE_BEFORE\"") && s1.contains("\"siteOverrides\":[]"), s1);
+        assertTrue(s1.contains("\"sundayRule\":\"MOVE_BEFORE\"") && s1.contains("\"pullWindowDays\":3")
+                && s1.contains("\"siteOverrides\":[]"), "tenant defaults: " + s1);
         String site = first(Pattern.compile("\"siteId\":\"([0-9a-f-]{36})\""), s1);
         long version = Long.parseLong(first(Pattern.compile("\"version\":(\\d+)"), s1));
         String url = "/api/v1/scheduling-settings/" + site;
@@ -303,7 +304,7 @@ class StudyIT extends PostgresIntegrationTest {
                 .getStatus(), "a holiday listed twice");
         MvcResult saved = send(admin, put(url), settings(version, "[\"2030-12-25\",\"2030-01-01\"]"));
         assertEquals(200, saved.getResponse().getStatus(), body(saved));
-        assertTrue(body(saved).contains("\"pullWindowDays\":3") && body(saved).contains("\"saturdayRule\":\"MOVE_AFTER\"")
+        assertTrue(body(saved).contains("\"pullWindowDays\":5") && body(saved).contains("\"saturdayRule\":\"MOVE_AFTER\"")
                 && body(saved).contains("\"holidays\":[\"2030-01-01\",\"2030-12-25\"]")
                 && body(saved).contains("scheduling.pull_window_days"), body(saved));
         assertEquals(409, send(admin, put(url), settings(version, "[]")).getResponse().getStatus(), "stale version");
@@ -414,7 +415,7 @@ class StudyIT extends PostgresIntegrationTest {
     private static String settings(long version, String holidays) {
         return """
                 {"expectedVersion":%d,"saturdayRule":"MOVE_AFTER","sundayRule":"MOVE_AFTER","holidayRule":"MOVE_AFTER",
-                 "pullWindowDays":3,"holidays":%s,"reason":"New site calendar"}""".formatted(version, holidays);
+                 "pullWindowDays":5,"holidays":%s,"reason":"New site calendar"}""".formatted(version, holidays);
     }
 
     /** The JSON object (between "},{") of a list that contains {@code marker}. */
