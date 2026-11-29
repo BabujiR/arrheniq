@@ -25,6 +25,7 @@ import { logout } from '../auth/navigation';
 import { Logo } from '../brand/Logo';
 import { IconCalendar, IconCollapse, IconExpand, IconHome, IconList, IconLogout, IconMoon, IconProduct, IconPull, IconSettings, IconSpec, IconStudy, IconSun, IconTest } from '../components/icons';
 import { CopyrightLine } from './Footer';
+import { NotificationBell } from './NotificationBell';
 
 interface NavItem {
   to: '/' | '/studies' | '/pulls' | '/products' | '/specifications' | '/protocols' | '/test-methods' | '/lists' | '/settings/scheduling';
@@ -113,6 +114,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </Badge>
           </Group>
           <Group gap="xs" wrap="nowrap">
+            <NotificationBell />
             <Tooltip label={scheme === 'dark' ? 'Light mode' : 'Dark mode'}>
               <ActionIcon
                 variant="subtle"

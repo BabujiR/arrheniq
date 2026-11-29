@@ -13,6 +13,8 @@ end are what we want the SME to answer.
    S2 data on the next start, as long as PAR-500 doesn't exist yet.
 2. Start the frontend: `cd frontend; pnpm dev`, open http://localhost:5173.
 3. Two browser windows, one normal and one private. Every password is `dev-password`.
+4. A fresh database also gets the S3 demo data (pulls, labels, reminders). It changes one S2 detail: lot P-2611's
+   accelerated 3M pull is already recorded, so only its long-term 3M pull is due.
 
 | User | Who | Used for |
 |------|-----|----------|

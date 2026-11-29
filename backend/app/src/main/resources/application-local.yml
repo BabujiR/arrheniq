@@ -2,6 +2,9 @@
 # Expects a local PostgreSQL 16 bootstrapped with db/bootstrap/00_roles_and_database.sql
 # using the passwords below (local only; never use these anywhere else).
 spring:
+  mail:                            # Mailpit from infra/compose (web UI http://localhost:8025)
+    host: localhost
+    port: 1025
   datasource:
     url: jdbc:postgresql://localhost:5432/arrheniq
     username: arrheniq_app
@@ -31,6 +34,10 @@ server:
         secure: false              # plain http on localhost only
 
 arrheniq:
+  notifications:
+    email:
+      enabled: true
+      base-url: http://localhost:5173
   security:
     fixed-tenant-slug: tenant-a    # infra/compose dev realm users tadmin, smanager, qapprover
     post-login-path: /api/v1/me    # until the React shell exists (S0.6)

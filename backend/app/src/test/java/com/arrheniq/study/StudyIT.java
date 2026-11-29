@@ -7,6 +7,7 @@ import com.arrheniq.kernel.security.SecurityTestSupport;
 import com.arrheniq.kernel.security.UserDirectory;
 import com.arrheniq.kernel.tenancy.TenantContext;
 import com.arrheniq.kernel.tenancy.TenantContextHolder;
+import com.arrheniq.scheduling.PullReminders;
 import com.arrheniq.testsupport.PostgresIntegrationTest;
 import com.arrheniq.testsupport.Requirement;
 import jakarta.servlet.http.Cookie;
@@ -76,6 +77,8 @@ class StudyIT extends PostgresIntegrationTest {
     private AuditService audit;
     @Autowired
     private PlatformTransactionManager txManager;
+    @Autowired
+    private PullReminders reminders;
 
     private MockMvc mvc;
     private UUID tenant;
@@ -712,6 +715,42 @@ class StudyIT extends PostgresIntegrationTest {
         List<String> trail = auditTrail("STUDY", UUID.fromString(study));
         assertTrue(trail.stream().anyMatch(a -> a.startsWith("LABEL_PRINT"))
                 && trail.stream().anyMatch(a -> a.startsWith("LABEL_REPRINT")), trail.toString());
+    }
+
+    /**
+     * URS-SCH-006: reminders go to the people who pull at the site, once per time point and pull date; a due pull
+     * becomes overdue when its window has passed; the job takes the date, so the test moves time forward.
+     */
+    @Test
+    @Requirement("URS-SCH-006")
+    void pullRemindersReachThePullersOnceAndTurnOverdue() throws Exception {
+        LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
+        LocalDate start = today.minusDays(1);
+        String study = approvedStudy(protocolWithUnits(), "CH-02", start);
+        String code = first(STUDY_CODE, body(call(manager, get("/api/v1/studies/" + study))));
+
+        assertTrue(reminders.run(tenant, today) >= 1);
+        assertEquals(0, reminders.run(tenant, today), "each reminder once");
+        String inbox = body(call(manager, get("/api/v1/notifications")));
+        assertTrue(inbox.contains("\"unread\":1") && inbox.contains("\"kind\":\"PULL_DUE\"")
+                && inbox.contains("Pull due: " + code + " Initial") && inbox.contains("/studies/" + study), inbox);
+        assertTrue(body(call(approver, get("/api/v1/notifications"))).contains("\"items\":[]"), "QA doesn't pull");
+        assertTrue(body(call(managerS2, get("/api/v1/notifications"))).contains("\"items\":[]"), "other site");
+
+        reminders.run(tenant, today.plusDays(5));               // the initial window (± 3 days) has passed
+        inbox = body(call(manager, get("/api/v1/notifications")));
+        assertTrue(inbox.contains("\"unread\":2") && inbox.contains("Pull overdue: " + code + " Initial")
+                && !inbox.contains(code + " 3M"), inbox);
+        reminders.run(tenant, start.plusMonths(3));              // the 3M window is open
+        inbox = body(call(manager, get("/api/v1/notifications")));
+        assertTrue(inbox.contains("\"unread\":3") && inbox.contains("Pull due: " + code + " 3M"), inbox);
+
+        String overdue = first(ID, chunk(inbox, "\"kind\":\"PULL_OVERDUE\""));
+        assertEquals(404, send(approver, post("/api/v1/notifications/" + overdue + "/read"), "{}")
+                .getResponse().getStatus(), "only one's own");
+        assertTrue(body(send(manager, post("/api/v1/notifications/" + overdue + "/read"), "{}"))
+                .contains("\"unread\":2"));
+        assertTrue(body(send(manager, post("/api/v1/notifications/read-all"), "{}")).contains("\"unread\":0"));
     }
 
     // ------------------------------------------------------------------ helpers
