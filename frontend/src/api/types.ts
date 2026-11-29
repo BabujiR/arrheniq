@@ -487,3 +487,34 @@ export interface StudyUpdateInput {
   notes: string | null;
 }
 
+// ---------------------------------------------------------------- specification impact (S2.5)
+
+export type ChangeDirection = 'TIGHTER' | 'WIDER' | 'CHANGED';
+
+/** GET /api/v1/spec-versions/{id}/impact (URS-MD-005) */
+export interface SpecImpact {
+  specVersionId: string;
+  versionNo: number;
+  status: string;
+  comparedWithVersionId: string | null;
+  comparedWithVersionNo: number | null;
+  changes: {
+    testCode: string;
+    testName: string;
+    kind: 'ADDED' | 'REMOVED' | 'CHANGED';
+    direction: ChangeDirection;
+    fields: { field: string; before: string | null; after: string | null; direction: ChangeDirection }[];
+  }[];
+  studiesVisible: boolean;
+  studies: {
+    id: string;
+    studyCode: string;
+    lotNumber: string;
+    conditionCode: string;
+    status: StudyStatus;
+    specVersionNo: number;
+    nextPullDate: string | null;
+    consequence: 'LOG_IN_AGAIN' | 'KEEPS_ITS_VERSION';
+  }[];
+}
+

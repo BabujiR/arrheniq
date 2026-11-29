@@ -1,5 +1,5 @@
 import { api } from './http';
-import type { StudyDetails, StudyLoginInput, StudySchedule, StudySummary, StudyUpdateInput } from './types';
+import type { SpecImpact, StudyDetails, StudyLoginInput, StudySchedule, StudySummary, StudyUpdateInput } from './types';
 
 export const studyKeys = {
   all: ['studies'] as const,
@@ -39,6 +39,8 @@ export const studiesApi = {
     api<StudyDetails>('POST', `/api/v1/studies/${id}/back-entry`, { expectedVersion, reason }),
   terminate: (id: string, expectedVersion: number, reason: string) =>
     api<StudyDetails>('POST', `/api/v1/studies/${id}/terminate`, { expectedVersion, reason }),
+  /** what approving a specification version would affect (URS-MD-005) */
+  specImpact: (specVersionId: string) => api<SpecImpact>('GET', `/api/v1/spec-versions/${specVersionId}/impact`),
   schedule: (id: string) => api<StudySchedule>('GET', `/api/v1/studies/${id}/schedule`),
   addTimepoint: (
     studyId: string,

@@ -85,6 +85,7 @@ class StudyIT extends PostgresIntegrationTest {
     private Actor managerS2;
     private UUID product;
     private String specVersion;
+    private String specification;
     private String longTerm;    // approved protocol version, 25C60RH, 0..36 months
     private String accelerated; // approved protocol version, 40C75RH, 0..6 months
 
@@ -119,6 +120,7 @@ class StudyIT extends PostgresIntegrationTest {
                 {"productId":"%s","specNumber":"SPEC-MET-500","title":"Stability"}""".formatted(product));
         assertEquals(201, spec.getResponse().getStatus(), body(spec));
         specVersion = first(FIRST_VERSION_ID, body(spec));
+        specification = first(ID, body(spec));
         ok(send(manager, put("/api/v1/spec-versions/" + specVersion), """
                 {"expectedVersion":0,"data":{"tests":[{"testMethodId":"%s","lowerLimit":95,"upperLimit":105}]}}"""
                 .formatted(assay)));
@@ -386,6 +388,34 @@ class StudyIT extends PostgresIntegrationTest {
         String copy = all(ID, body(send(manager, post("/api/v1/studies"), json))).getFirst();
         String code = first(STUDY_CODE, body(call(manager, get("/api/v1/studies/" + source))));
         assertTrue(auditTrail("STUDY", UUID.fromString(copy)).getFirst().contains(code), "copiedFrom " + code);
+    }
+
+    /** URS-MD-005: a new specification version shows how it differs and which studies it affects. */
+    @Test
+    @Requirement("URS-MD-005")
+    void aNewSpecificationVersionShowsItsImpact() throws Exception {
+        String running = approvedStudy(longTerm, "CH-01");
+        String draft = all(ID, body(send(manager, post("/api/v1/studies"), loginJson(
+                LocalDate.now(ZoneId.of("America/New_York")).plusDays(7), accelerated, "CH-02", null, null)))).getFirst();
+        MvcResult next = send(manager, post("/api/v1/specifications/" + specification + "/versions"), "");
+        assertEquals(201, next.getResponse().getStatus(), body(next));
+        String v2 = first(ID, body(next));
+        String assay = first(Pattern.compile("\"testMethodId\":\"([0-9a-f-]{36})\""), body(next));
+        ok(send(manager, put("/api/v1/spec-versions/" + v2), """
+                {"expectedVersion":0,"data":{"tests":[{"testMethodId":"%s","lowerLimit":97,"upperLimit":103}]}}"""
+                .formatted(assay)));
+
+        MvcResult impact = call(approver, get("/api/v1/spec-versions/" + v2 + "/impact"));
+        assertEquals(200, impact.getResponse().getStatus(), body(impact));
+        String json = body(impact);
+        assertTrue(json.contains("\"direction\":\"TIGHTER\"") && json.contains("\"field\":\"lowerLimit\"")
+                && json.contains("\"before\":\"95\"") && json.contains("\"after\":\"97\"")
+                && json.contains("\"comparedWithVersionNo\":1"), json);
+        assertTrue(chunk(json, "\"id\":\"" + running + "\"").contains("\"consequence\":\"KEEPS_ITS_VERSION\""), json);
+        assertTrue(chunk(json, "\"id\":\"" + draft + "\"").contains("\"consequence\":\"LOG_IN_AGAIN\""), json);
+        assertEquals(404, call(managerS2, get("/api/v1/spec-versions/" + v2 + "/impact")).getResponse().getStatus());
+        assertTrue(body(call(manager, get("/api/v1/studies/" + draft))).contains("\"status\":\"DRAFT\""),
+                "the preview changes nothing");
     }
 
     // ------------------------------------------------------------------ helpers

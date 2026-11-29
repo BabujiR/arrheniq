@@ -35,6 +35,7 @@ import { RecordHistory } from '../audit/RecordHistory';
 import { toFormErrors } from '../components/formErrors';
 import { rememberPendingSignature, takePendingSignature } from '../signing/pendingSignature';
 import { compareVersions } from '../spec/limits';
+import { SpecImpactCard } from '../spec/SpecImpactCard';
 import { SpecTestEditor } from '../spec/SpecTestEditor';
 
 type ReasonAction = 'reject' | 'retire' | 'discard';
@@ -439,6 +440,8 @@ export function SpecificationDetailPage() {
                   )
                 )}
               </Card>
+
+              {(v.status === 'DRAFT' || v.status === 'IN_REVIEW') && <SpecImpactCard versionId={v.id} revision={v.version} />}
 
               <Card withBorder radius="md" className="arq-fade-in">
                 <Group gap="xs" mb="sm">
