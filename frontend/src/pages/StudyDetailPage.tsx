@@ -550,7 +550,9 @@ function ScheduleCard({
   const [extra, setExtra] = useState<ExtraPullTarget | null>(null);
   const queryClient = useQueryClient();
   const [pulling, setPulling] = useState<PullTarget[]>([]);
-  const actions = canChange || canPull || canExtra;
+  const navigate = useNavigate();
+  const actions = canChange || canPull || canExtra
+    || (data?.timepoints ?? []).some((t) => t.status === 'IN_TESTING' || t.status === 'COMPLETED');
   const [moving, setMoving] = useState<StudyTimepoint | null>(null);
   const [cancelling, setCancelling] = useState<StudyTimepoint | null>(null);
   const [adding, setAdding] = useState(false);
@@ -664,6 +666,14 @@ function ScheduleCard({
                 </Table.Td>
                 {actions && (
                   <Table.Td>
+                    {(t.status === 'IN_TESTING' || t.status === 'COMPLETED') && (
+                      <Group justify="flex-end">
+                        <Button size="compact-xs" variant="light"
+                                onClick={() => void navigate({ to: '/results/$timepointId', params: { timepointId: t.id } })}>
+                          Results
+                        </Button>
+                      </Group>
+                    )}
                     {canExtra && t.status === 'PULLED' && t.pulledOn && (
                       <Group justify="flex-end">
                         <Button size="compact-xs" variant="subtle"

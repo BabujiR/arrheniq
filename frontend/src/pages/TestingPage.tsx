@@ -119,7 +119,7 @@ export function TestingPage() {
       <PageHeader
         icon={<IconTest size={24} />}
         title="Testing"
-        description="Pulled samples waiting for testing, and those in testing, at your sites."
+        description="Pulled samples waiting for testing, and those in testing, at your sites. Open a time point in testing to enter its results."
         actions={
           <>
             <SegmentedControl
@@ -146,7 +146,11 @@ export function TestingPage() {
         rowId={(r) => r.timepointId}
         loading={worklist.isPending}
         emptyMessage="Nothing waiting for testing."
-        onRowClick={(r) => void navigate({ to: '/studies/$studyId', params: { studyId: r.studyId } })}
+        onRowClick={(r) =>
+          r.status === 'IN_TESTING'
+            ? void navigate({ to: '/results/$timepointId', params: { timepointId: r.timepointId } })
+            : void navigate({ to: '/studies/$studyId', params: { studyId: r.studyId } })
+        }
         onSelectionChange={canStart ? setSelected : undefined}
         selectable={(r) => r.status === 'PULLED'}
       />

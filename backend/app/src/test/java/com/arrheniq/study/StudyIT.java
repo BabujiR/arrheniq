@@ -800,6 +800,68 @@ class StudyIT extends PostgresIntegrationTest {
                 && trail.stream().anyMatch(a -> a.startsWith("TESTING_START")), trail.toString());
     }
 
+    /**
+     * URS-RES-002/003/004: an analyst enters replicates (numbers, qualifiers), the server parses them and calculates
+     * the reportable result (mean, unrounded kept; qualified replicates excluded and flagged), submits a complete
+     * result, or records a test as not performed with a reason; managers can look but not enter.
+     */
+    @Test
+    @Requirement({"URS-RES-002", "URS-RES-003", "URS-RES-004"})
+    void anAnalystEntersReplicatesAndTheServerCalculatesTheReportableResult() throws Exception {
+        Actor analyst = actor("ana", "Ann Analyst", List.of(role("ANALYST", "S1")));
+        LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
+        String study = approvedStudy(protocolWithUnits(), "CH-02", today.minusDays(1));
+        String initial = timepoint(study, "Initial");
+        ok(pull(manager, today, initial, 0, null, null, null));
+        ok(startTesting(analyst, today, initial, 1));
+
+        String view = body(call(analyst, get("/api/v1/study-timepoints/" + initial + "/results")));
+        assertTrue(view.contains("\"editable\":true") && view.contains("\"replicatesRequired\":2")
+                && view.contains("\"status\":\"PLANNED\"") && view.contains("\"testName\":\"Assay (HPLC)\""), view);
+        String result = first(ID, view);
+        assertTrue(body(call(manager, get("/api/v1/study-timepoints/" + initial + "/results")))
+                .contains("\"editable\":false"), "managers look but don't enter");
+
+        MvcResult bad = saveResult(analyst, result, 0, "\"12,5\", \"\"", today);
+        assertEquals(400, bad.getResponse().getStatus(), body(bad));
+        assertTrue(body(bad).contains("\"field\":\"replicates[0]\"") && body(bad).contains("INVALID_VALUE"), body(bad));
+        assertEquals(403, saveResult(manager, result, 0, "\"98.7\"", today).getResponse().getStatus());
+
+        String one = body(saveResult(analyst, result, 0, "\"98.7\", \"\"", today));
+        assertTrue(one.contains("\"status\":\"IN_PROGRESS\"") && one.contains("\"reportableNumeric\":98.7"), one);
+        assertError(send(analyst, post("/api/v1/test-results/" + result + "/submit"), "{\"expectedVersion\":1}"),
+                "INCOMPLETE");
+        String mixed = body(saveResult(analyst, result, 1, "\"98.7\", \"<LOQ\"", today));
+        assertTrue(mixed.contains("\"mixed\":true") && mixed.contains("\"reportableNumeric\":98.7")
+                && mixed.contains("\"display\":\"<LOQ\""), mixed);
+        String two = body(saveResult(analyst, result, 2, "\"98.7\", \"99.2\"", today));
+        assertTrue(two.contains("\"reportableNumeric\":98.95") && two.contains("\"mixed\":false")
+                && two.contains("\"analystName\":\"Ann Analyst\""), two);
+        MvcResult submitted = send(analyst, post("/api/v1/test-results/" + result + "/submit"), "{\"expectedVersion\":3}");
+        assertEquals(200, submitted.getResponse().getStatus(), body(submitted));
+        assertTrue(body(submitted).contains("\"status\":\"SUBMITTED\"") && body(submitted).contains("\"submittedAt\":\""),
+                body(submitted));
+        assertEquals(409, saveResult(analyst, result, 4, "\"1\", \"2\"", today).getResponse().getStatus(),
+                "a submitted result isn't edited");
+
+        // 3M pulled early and tested: the test wasn't performed
+        String threeM = timepoint(study, "3M");
+        ok(pull(manager, today, threeM, 0, null, null, "Pulled early for the method transfer"));
+        ok(startTesting(analyst, today, threeM, 1));
+        String other = first(ID, body(call(analyst, get("/api/v1/study-timepoints/" + threeM + "/results"))));
+        assertError(send(analyst, post("/api/v1/test-results/" + other + "/not-tested"), "{\"expectedVersion\":0}"),
+                "REQUIRED");
+        String notTested = body(send(analyst, post("/api/v1/test-results/" + other + "/not-tested"),
+                "{\"expectedVersion\":0,\"reason\":\"Sample container broken\"}"));
+        assertTrue(notTested.contains("\"status\":\"NOT_TESTED\"")
+                && notTested.contains("\"notTestedReason\":\"Sample container broken\""), notTested);
+
+        List<String> trail = auditTrail("STUDY", UUID.fromString(study));
+        assertTrue(trail.stream().anyMatch(a -> a.startsWith("RESULT_SAVE") && a.contains("Assay (HPLC).replicate2"))
+                && trail.stream().anyMatch(a -> a.startsWith("RESULT_SUBMIT"))
+                && trail.stream().anyMatch(a -> a.startsWith("RESULT_NOT_TESTED")), trail.toString());
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private MvcResult terminate(Actor who, String studyId, long version, @Nullable String reason) throws Exception {
@@ -844,6 +906,12 @@ class StudyIT extends PostgresIntegrationTest {
     private MvcResult startTesting(Actor who, LocalDate on, String timepoint, long version) throws Exception {
         return send(who, post("/api/v1/testing/start"), "{\"startedOn\":\"" + on + "\",\"items\":[{\"timepointId\":\""
                 + timepoint + "\",\"expectedVersion\":" + version + "}]}");
+    }
+
+    private MvcResult saveResult(Actor who, String result, long version, String replicates, LocalDate testDate)
+            throws Exception {
+        return send(who, put("/api/v1/test-results/" + result), "{\"expectedVersion\":" + version
+                + ",\"replicates\":[" + replicates + "],\"testDate\":\"" + testDate + "\",\"reference\":\"NB-12/34\"}");
     }
 
     private static void assertError(MvcResult r, String code) throws Exception {

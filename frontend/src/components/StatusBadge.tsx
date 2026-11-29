@@ -20,6 +20,12 @@ const COLORS: Record<string, string> = {
   PULLED: 'teal',
   IN_TESTING: 'cyan',
   COMPLETED: 'green',
+  PLANNED: 'gray',
+  IN_PROGRESS: 'blue',
+  SUBMITTED: 'yellow',
+  L1_APPROVED: 'lime',
+  REJECTED: 'red',
+  NOT_TESTED: 'gray',
   TERMINATED: 'red',
 };
 
