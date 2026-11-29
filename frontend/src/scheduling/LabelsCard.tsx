@@ -150,7 +150,7 @@ export function LabelsCard({ studyId, canReprint }: { studyId: string; canReprin
               {reprint ? 'Reprint' : 'Print'} {total} {total === 1 ? 'label' : 'labels'}
             </Button>
           </Group>
-          <Collapse in={showLog}>
+          <Collapse expanded={showLog}>
             <PrintLog data={data} />
           </Collapse>
         </Stack>
