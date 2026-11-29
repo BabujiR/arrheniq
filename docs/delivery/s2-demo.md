@@ -27,7 +27,7 @@ What the demo data holds (product PAR-500, Paracetamol 500 mg tablets, site NJ):
 |-----|-------|-------|---------------|
 | P-2611 | two studies: 25 °C/60 % RH (CH-01) and 40 °C/75 % RH (CH-02) | approved | 3M pulls due in the next days; the long-term 6M pull moved by hand |
 | P-2612 | 40 °C/75 % RH (CH-02) | approved | initial pull overdue |
-| P-2604 | 25 °C/60 % RH (CH-01) | approved, back-entry | started on paper seven months ago; 0M, 3M, 6M back-entered |
+| P-2604 | 25 °C/60 % RH (CH-01) | approved, back-entry | started on paper seven months ago; initial, 3M, 6M back-entered |
 | P-2613 | 40 °C/75 % RH (CH-02) | in review | approved live in step 6 |
 | P-2614 | 40 °C/75 % RH (CH-02) | draft | |
 
@@ -37,7 +37,7 @@ What the demo data holds (product PAR-500, Paracetamol 500 mg tablets, site NJ):
 later this week, and the next pulls. *Say:* “This is the first thing a stability coordinator sees in the morning.”
 
 **2. Pull work list (smanager, 2 min).** Click “Open work list” (or Pulls in the menu).
-- The overdue P-2612 0M pull is at the top with a red banner, although its date is last week: overdue pulls never
+- The overdue P-2612 initial pull is at the top with a red banner, although its date is last week: overdue pulls never
   drop out of the list.
 - The P-2611 3M pulls are DUE: today is inside their window (pull date ± 3 days, the site setting).
 - A pull date with `*` was moved by a rule; hover it (e.g. “Sunday → previous working day”).
@@ -55,7 +55,7 @@ when, and the old and new date. Change another future pull date yourself; a reas
 the new date.
 
 **5. Back-entry (smanager, 1 min).** Open Studies, then lot P-2604. The study was started on paper before
-ArrheniQ: the attestation text, who attested and when are shown, and the 0M, 3M and 6M pulls are BACK ENTRY, not
+ArrheniQ: the attestation text, who attested and when are shown, and the initial, 3M and 6M pulls are BACK ENTRY, not
 overdue (their results are entered later, S3/S4). They don't appear as overdue on the work list.
 
 **6. Approve a study (qapprover, 1 min).** In the private window sign in as `qapprover`. Home lists study P-2613

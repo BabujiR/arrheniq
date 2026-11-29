@@ -435,11 +435,11 @@ class StudyIT extends PostgresIntegrationTest {
         LocalDate threeMonths = start.plusMonths(3);
         String range = "from=" + threeMonths.minusDays(5) + "&to=" + threeMonths.plusDays(5);
         String json = body(call(manager, get("/api/v1/pulls?" + range)));
-        assertTrue(chunk(json, "\"label\":\"0M\"").contains("\"state\":\"OVERDUE\""),
+        assertTrue(chunk(json, "\"label\":\"Initial\"").contains("\"state\":\"OVERDUE\""),
                 "overdue although outside the range: " + json);
         assertTrue(chunk(json, "\"label\":\"3M\"").contains("\"state\":\"UPCOMING\"")
                 && chunk(json, "\"label\":\"3M\"").contains("\"storageLocationCode\":\"CH-02\""), json);
-        assertTrue(json.indexOf("\"label\":\"0M\"") < json.indexOf("\"label\":\"3M\""), "overdue first: " + json);
+        assertTrue(json.indexOf("\"label\":\"Initial\"") < json.indexOf("\"label\":\"3M\""), "overdue first: " + json);
         assertEquals(-1, json.indexOf("\"label\":\"6M\""), "6M is outside the range: " + json);
 
         assertTrue(body(call(manager, get("/api/v1/pulls?" + range + "&storageLocation=CH-01")))
