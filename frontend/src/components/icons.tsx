@@ -308,3 +308,12 @@ export const IconExpand = (p: P) => (
     <path className="chev" d="m13 9.5 2.5 2.5-2.5 2.5" />
   </Svg>
 );
+
+/** Flag: a pennant on a pole (OOS / OOT results). */
+export const IconFlag = (p: P) => (
+  <Svg name="flag" {...p}>
+    <path className="d" d="M6 4h11l-2.5 4 2.5 4H6z" />
+    <path d="M6 4h11l-2.5 4 2.5 4H6" />
+    <path d="M6 3v18" />
+  </Svg>
+);

@@ -6,21 +6,39 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
-/** Results entry. Permissions and site scope are enforced by {@link ResultEntryService}. */
+/**
+ * Results entry and flagged results. Permissions and site scope are enforced by {@link ResultEntryService} and
+ * {@link FlaggedResultsService}.
+ */
 @RestController
 public class ResultEntryController {
 
     /** A status change: the result's version, and for "not tested" the reason. */
     public record Change(@Nullable Long expectedVersion, @Nullable String reason) { }
 
-    private final ResultEntryService results;
+    /** The investigation a result is linked to, and why when the link changes. */
+    public record Investigation(@Nullable Long expectedVersion, @Nullable String reference,
+                                @Nullable String reason) { }
 
-    ResultEntryController(ResultEntryService results) {
+    private final ResultEntryService results;
+    private final FlaggedResultsService flagged;
+
+    ResultEntryController(ResultEntryService results, FlaggedResultsService flagged) {
         this.results = results;
+        this.flagged = flagged;
+    }
+
+    /** OOS, alert and OOT results; {@code flag}: OOS, ALERT or OOT (all when absent). */
+    @GetMapping("/api/v1/results/flagged")
+    public List<FlaggedResultsService.Item> flagged(@RequestParam(name = "flag", required = false)
+                                                    @Nullable String flag) {
+        return flagged.list(flag);
     }
 
     @GetMapping("/api/v1/study-timepoints/{id}/results")
@@ -43,5 +61,12 @@ public class ResultEntryController {
     @PostMapping("/api/v1/test-results/{id}/not-tested")
     public ResultEntryService.TimepointResults notTested(@PathVariable("id") UUID id, @RequestBody Change body) {
         return results.notTested(id, body.expectedVersion(), body.reason());
+    }
+
+    /** {@code {"expectedVersion":3,"reference":"DEV-2026-0142"}} */
+    @PostMapping("/api/v1/test-results/{id}/investigation")
+    public ResultEntryService.TimepointResults investigation(@PathVariable("id") UUID id,
+                                                             @RequestBody Investigation body) {
+        return results.linkInvestigation(id, body.expectedVersion(), body.reference(), body.reason());
     }
 }

@@ -45,6 +45,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -860,6 +861,66 @@ class StudyIT extends PostgresIntegrationTest {
         assertTrue(trail.stream().anyMatch(a -> a.startsWith("RESULT_SAVE") && a.contains("Assay (HPLC).replicate2"))
                 && trail.stream().anyMatch(a -> a.startsWith("RESULT_SUBMIT"))
                 && trail.stream().anyMatch(a -> a.startsWith("RESULT_NOT_TESTED")), trail.toString());
+    }
+
+    /**
+     * S4.3: every save flags the result against the specification (OOS), the alert limits and the previous time
+     * point (OOT, legacy % change), replicates included where the specification has replicate limits; submitting
+     * an OOS result notifies the users who manage investigations, who list it and link it to an investigation.
+     */
+    @Test
+    @Requirement({"URS-RES-005", "URS-OOT-001", "URS-OOT-002", "URS-OOT-004"})
+    void resultsAreFlaggedOosAlertAndOotAndInvestigationsAreLinked() throws Exception {
+        ownerSql("""
+                UPDATE app.spec_test SET alert_lower = 97, alert_upper = 103, variance_lower_pct = 2,
+                       variance_upper_pct = 2, decimals = 1, replicate_rule = '{"lower": 90, "upper": 110}'""");
+        Actor analyst = actor("ana", "Ann Analyst", List.of(role("ANALYST", "S1")));
+        LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
+        String study = approvedStudy(protocolWithUnits(), "CH-02", today.minusDays(1));
+        String initial = timepoint(study, "Initial");
+        ok(pull(manager, today, initial, 0, null, null, null));
+        ok(startTesting(analyst, today, initial, 1));
+        String first = first(ID, body(call(analyst, get("/api/v1/study-timepoints/" + initial + "/results"))));
+        String clean = body(saveResult(analyst, first, 0, "\"99.0\", \"99.4\"", today));
+        assertTrue(clean.contains("\"oos\":false") && clean.contains("\"alert\":false")
+                && clean.contains("\"oot\":false") && clean.contains("\"flagReason\":null"), clean);
+        ok(send(analyst, post("/api/v1/test-results/" + first + "/submit"), "{\"expectedVersion\":1}"));
+
+        String threeM = timepoint(study, "3M");
+        ok(pull(manager, today, threeM, 0, null, null, "Pulled early for the method transfer"));
+        ok(startTesting(analyst, today, threeM, 1));
+        String result = first(ID, body(call(analyst, get("/api/v1/study-timepoints/" + threeM + "/results"))));
+        String low = body(saveResult(analyst, result, 0, "\"96.4\", \"96.8\"", today));
+        assertTrue(low.contains("\"oos\":false") && low.contains("\"alert\":true") && low.contains("\"oot\":true")
+                && low.contains("\"ootPrevious\":99.2") && low.contains("\"ootChangePct\":2.62"), low);
+        String out = body(saveResult(analyst, result, 1, "\"88.0\", \"99.0\"", today));
+        assertTrue(out.contains("\"oos\":true") && out.contains("1 replicate outside 90")
+                && out.contains("93.5 outside the specification 95"), out);
+        assertTrue(chunk(out, "\"no\":1").contains("\"oos\":true")
+                && chunk(out, "\"no\":2").contains("\"oos\":false"), out);
+        ok(send(analyst, post("/api/v1/test-results/" + result + "/submit"), "{\"expectedVersion\":2}"));
+
+        String inbox = body(call(approver, get("/api/v1/notifications")));
+        assertTrue(inbox.contains("RESULT_OOS") && inbox.contains("/results/" + threeM), inbox);
+        assertFalse(body(call(analyst, get("/api/v1/notifications"))).contains("RESULT_OOS"), "analysts don't investigate");
+
+        String oos = body(call(approver, get("/api/v1/results/flagged?flag=OOS")));
+        assertTrue(oos.contains(result) && !oos.contains(first), oos);
+        assertTrue(body(call(approver, get("/api/v1/results/flagged"))).contains(result));
+        assertEquals(400, call(approver, get("/api/v1/results/flagged?flag=BAD")).getResponse().getStatus());
+        assertEquals("[]", body(call(managerS2, get("/api/v1/results/flagged"))), "other site");
+
+        String link = "/api/v1/test-results/" + result + "/investigation";
+        assertEquals(403, send(analyst, post(link), "{\"expectedVersion\":3,\"reference\":\"DEV-1\"}")
+                .getResponse().getStatus());
+        String linked = body(send(approver, post(link), "{\"expectedVersion\":3,\"reference\":\"DEV-2026-0142\"}"));
+        assertTrue(linked.contains("\"investigationRef\":\"DEV-2026-0142\""), linked);
+        assertError(send(approver, post(link), "{\"expectedVersion\":4,\"reference\":\"DEV-2026-0150\"}"),
+                "REQUIRED");
+
+        List<String> trail = auditTrail("STUDY", UUID.fromString(study));
+        assertTrue(trail.stream().anyMatch(a -> a.startsWith("RESULT_SAVE") && a.contains("Assay (HPLC).flags"))
+                && trail.stream().anyMatch(a -> a.startsWith("RESULT_INVESTIGATION_LINK")), trail.toString());
     }
 
     // ------------------------------------------------------------------ helpers
