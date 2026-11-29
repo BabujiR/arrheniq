@@ -1,5 +1,5 @@
-import { api } from './http';
-import type { AwaitingWitness, DestructionWitness, SpecImpact, StudyDetails, StudyInventory, StudyLoginInput, StudySchedule, StudySummary, StudyUpdateInput } from './types';
+import { api, apiFile } from './http';
+import type { AwaitingWitness, DestructionWitness, LabelFormat, LabelOptions, SpecImpact, StudyDetails, StudyInventory, StudyLoginInput, StudySchedule, StudySummary, StudyUpdateInput } from './types';
 
 export const studyKeys = {
   all: ['studies'] as const,
@@ -7,6 +7,7 @@ export const studyKeys = {
   study: (id: string) => ['study', id] as const,
   schedule: (id: string) => ['study-schedule', id] as const,
   inventory: (id: string) => ['study-inventory', id] as const,
+  labels: (id: string) => ['study-labels', id] as const,
 };
 
 function query(params: Record<string, string | undefined>): string {
@@ -61,6 +62,13 @@ export const studiesApi = {
   ) => api<StudyInventory>('POST', `/api/v1/studies/${studyId}/destroy`, input),
   /** the named witness signs the destruction (after re-authentication for the entry) */
   witnessDestruction: (entryId: string) => api<StudyInventory>('POST', `/api/v1/inventory-entries/${entryId}/witness`, {}),
+  /** templates, time points with printed counts, and the print log */
+  labels: (studyId: string) => api<LabelOptions>('GET', `/api/v1/studies/${studyId}/labels`),
+  /** prints labels; answers the PDF or ZPL file */
+  printLabels: (
+    studyId: string,
+    input: { templateCode: string; format: LabelFormat; items: { seq: number; copies: number }[]; reason?: string },
+  ) => apiFile(`/api/v1/studies/${studyId}/labels/print`, input),
   awaitingMyWitness: () => api<AwaitingWitness[]>('GET', '/api/v1/destructions/awaiting-my-witness'),
   addTimepoint: (
     studyId: string,

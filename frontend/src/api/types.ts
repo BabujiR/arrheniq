@@ -645,3 +645,36 @@ export interface RecordedPull {
   outOfWindow: 'EARLY' | 'LATE' | null;
   ledgerEntryId: string;
 }
+
+/** Labels of a study (GET /api/v1/studies/{id}/labels, URS-LBL-002/003/004). */
+export interface LabelOptions {
+  templates: { code: string; name: string; symbology: string }[];
+  timepoints: {
+    seq: number;
+    label: string;
+    pullDate: string;
+    unitsPlanned: number;
+    status: string;
+    barcode: string;
+    /** labels printed so far for this barcode */
+    printed: number;
+  }[];
+  jobs: {
+    id: string;
+    printedAt: string;
+    printedBy: string;
+    templateCode: string;
+    format: LabelFormat;
+    labelCount: number;
+    reprint: boolean;
+    reason: string | null;
+    barcodes: string[];
+    sha256: string;
+  }[];
+  /** labels.required_for_study_approval */
+  requiredForApproval: boolean;
+  /** true before approval: the time points are the protocol's planned ones */
+  planned: boolean;
+}
+
+export type LabelFormat = 'PDF_LABELS' | 'PDF_SHEET' | 'ZPL';

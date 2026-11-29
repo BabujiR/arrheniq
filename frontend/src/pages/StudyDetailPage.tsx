@@ -39,6 +39,7 @@ import { ReasonModal } from '../components/ReasonModal';
 import { StatusBadge } from '../components/StatusBadge';
 import { ExtraPullModal, type ExtraPullTarget } from '../scheduling/ExtraPullModal';
 import { InventoryCard } from '../scheduling/InventoryCard';
+import { LabelsCard } from '../scheduling/LabelsCard';
 import { PullModal } from '../scheduling/PullModal';
 import type { PullTarget } from '../scheduling/pullCalendar';
 import { PullDatePreviewCard } from '../scheduling/PullDatePreviewCard';
@@ -69,6 +70,9 @@ export function StudyDetailPage() {
     queryClient.setQueryData(studyKeys.study(studyId), next);
     void queryClient.invalidateQueries({ queryKey: studyKeys.all });
     void queryClient.invalidateQueries({ queryKey: studyKeys.schedule(studyId) });
+    // approval turns the planned time points into the stored schedule; termination ends labelling
+    void queryClient.invalidateQueries({ queryKey: studyKeys.labels(studyId) });
+    void queryClient.invalidateQueries({ queryKey: studyKeys.inventory(studyId) });
     notifySuccess(message);
   };
 
@@ -380,6 +384,10 @@ export function StudyDetailPage() {
             {(approved || s.status === 'TERMINATED') && can('schedule.view') && (
               <InventoryCard studyId={s.id} studyCode={s.studyCode} studyVersion={d.version} studyStatus={s.status}
                              canReverse={can('pull.reverse')} canDestroy={can('inventory.destroy')} />
+            )}
+
+            {can('label.print') && s.status !== 'TERMINATED' && (
+              <LabelsCard studyId={s.id} canReprint={can('label.reprint')} />
             )}
 
             <Card withBorder radius="md" className="arq-fade-in">

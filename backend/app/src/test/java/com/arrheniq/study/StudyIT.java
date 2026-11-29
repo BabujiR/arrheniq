@@ -659,6 +659,61 @@ class StudyIT extends PostgresIntegrationTest {
                 && trail.stream().anyMatch(a -> a.startsWith("WITNESS")), trail.toString());
     }
 
+    /**
+     * URS-LBL-002/003/004: with the setting on, a study can't be approved before its labels are printed; labels
+     * print from the planned time points with the barcodes the stored schedule keeps; every job is logged; printing
+     * a barcode again is a reprint that needs a reason.
+     */
+    @Test
+    @Requirement({"URS-LBL-002", "URS-LBL-003", "URS-LBL-004"})
+    void labelsArePrintedBeforeApprovalLoggedAndReprintedWithAReason() throws Exception {
+        ownerSql("UPDATE app.tenant_setting SET value = 'true' WHERE setting_key = 'labels.required_for_study_approval'");
+        LocalDate start = LocalDate.now(ZoneId.of("America/New_York")).plusDays(7);
+        String study = all(ID, body(send(manager, post("/api/v1/studies"), loginJson(start, protocolWithUnits(),
+                "CH-02", null, null)))).getFirst();
+        String code = first(STUDY_CODE, body(call(manager, get("/api/v1/studies/" + study))));
+        ok(send(manager, post("/api/v1/studies/" + study + "/submit"), "{\"expectedVersion\":0}"));
+        assertError(approve(approver, study, 1), "LABELS_REQUIRED");
+
+        String options = body(call(manager, get("/api/v1/studies/" + study + "/labels")));
+        assertTrue(options.contains("\"planned\":true") && options.contains("\"requiredForApproval\":true")
+                && chunk(options, "\"barcode\":\"" + code + "-00\"").contains("\"unitsPlanned\":3")
+                && options.contains("\"code\":\"STD_2D\"") && options.contains("\"code\":\"LARGE_2D\""), options);
+        assertEquals(403, send(approver, post("/api/v1/studies/" + study + "/labels/print"), "{}")
+                .getResponse().getStatus(), "QA can't print labels");
+        MvcResult pdf = send(manager, post("/api/v1/studies/" + study + "/labels/print"), """
+                {"templateCode":"STD_2D","format":"PDF_LABELS","items":[{"seq":0},{"seq":1,"copies":2}]}""");
+        assertEquals(200, pdf.getResponse().getStatus(), body(pdf));
+        assertEquals("application/pdf", pdf.getResponse().getContentType());
+        assertTrue(new String(pdf.getResponse().getContentAsByteArray(), StandardCharsets.ISO_8859_1)
+                .startsWith("%PDF-1.4"));
+        assertNotNull(pdf.getResponse().getHeader("X-Label-Job"));
+
+        MvcResult approved = approve(approver, study, 1);
+        assertEquals(200, approved.getResponse().getStatus(), body(approved));
+        String after = body(call(manager, get("/api/v1/studies/" + study + "/labels")));
+        assertTrue(after.contains("\"planned\":false")
+                && chunk(after, "\"barcode\":\"" + code + "-00\"").contains("\"printed\":3")
+                && chunk(after, "\"barcode\":\"" + code + "-01\"").contains("\"printed\":2")
+                && after.contains("\"labelCount\":5") && after.contains("\"reprint\":false"),
+                "the stored schedule keeps the planned barcodes: " + after);
+
+        String again = "{\"templateCode\":\"STD_1D\",\"format\":\"ZPL\",\"items\":[{\"seq\":0,\"copies\":1}]";
+        assertError(send(manager, post("/api/v1/studies/" + study + "/labels/print"), again + "}"), "REPRINT_REASON");
+        MvcResult zpl = send(manager, post("/api/v1/studies/" + study + "/labels/print"),
+                again + ",\"reason\":\"Label damaged in the chamber\"}");
+        assertEquals(200, zpl.getResponse().getStatus(), body(zpl));
+        assertTrue(zpl.getResponse().getContentType().startsWith("application/vnd.zebra-zpl")
+                && new String(zpl.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8)
+                        .contains("^BCN,70,N,N,N^FD" + code + "-00^FS"));
+        String log = body(call(manager, get("/api/v1/studies/" + study + "/labels")));
+        assertTrue(log.contains("\"reprint\":true") && log.contains("\"reason\":\"Label damaged in the chamber\""), log);
+        assertEquals(404, call(managerS2, get("/api/v1/studies/" + study + "/labels")).getResponse().getStatus());
+        List<String> trail = auditTrail("STUDY", UUID.fromString(study));
+        assertTrue(trail.stream().anyMatch(a -> a.startsWith("LABEL_PRINT"))
+                && trail.stream().anyMatch(a -> a.startsWith("LABEL_REPRINT")), trail.toString());
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private MvcResult terminate(Actor who, String studyId, long version, @Nullable String reason) throws Exception {

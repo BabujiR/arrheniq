@@ -169,9 +169,11 @@ public class StudyService {
     private final Access access;
     private final ApplicationEventPublisher events;
     private final PastPullDates pastPullDates;
+    private final LabelsPrinted labelsPrinted;
 
     public StudyService(JdbcClient jdbc, AuditService audit, SignatureService signatures, ApprovalService approvals,
-                        Access access, ApplicationEventPublisher events, PastPullDates pastPullDates) {
+                        Access access, ApplicationEventPublisher events, PastPullDates pastPullDates,
+                        LabelsPrinted labelsPrinted) {
         this.jdbc = jdbc;
         this.audit = audit;
         this.signatures = signatures;
@@ -179,6 +181,7 @@ public class StudyService {
         this.access = access;
         this.events = events;
         this.pastPullDates = pastPullDates;
+        this.labelsPrinted = labelsPrinted;
     }
 
     // ------------------------------------------------------------------ reading
@@ -428,9 +431,13 @@ public class StudyService {
                     "pull dates already in the past: " + String.join(", ", past)
                             + ". Confirm the back-entry before submitting")));
         }
+        boolean noApproval = approvals.levelFor(APPROVAL_KIND, current.siteId()) == ApprovalLevel.NONE;
+        if (noApproval) {
+            requireLabels(current);
+        }
         audit.open("study.submit");
         Row submitted = setStatus(current, next, "SUBMIT", null);
-        if (approvals.levelFor(APPROVAL_KIND, current.siteId()) == ApprovalLevel.NONE) {
+        if (noApproval) {
             makeApproved(submitted, "No approval required (tenant setting approval.study = NONE)");
         }
         return get(studyId);
@@ -449,6 +456,7 @@ public class StudyService {
         access.requireAt("study.approve", current.siteId());
         StudyLifecycle.next(current.status(), StudyLifecycle.Action.APPROVE);
         checkStillCurrent(current);
+        requireLabels(current);
         Set<UUID> excluded = new HashSet<>();
         if (current.updatedBy() != null) {
             excluded.add(current.updatedBy());
@@ -678,6 +686,22 @@ public class StudyService {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** With {@code labels.required_for_study_approval} (site value wins) labels come first (URS-LBL-004). */
+    private void requireLabels(Row study) {
+        boolean required = jdbc.sql("""
+                SELECT value #>> '{}' FROM app.tenant_setting
+                 WHERE setting_key = 'labels.required_for_study_approval' AND deleted_at IS NULL
+                   AND (site_id IS NULL OR site_id = ?)
+                 ORDER BY site_id NULLS LAST LIMIT 1
+                """)
+            .param(study.siteId()).query(String.class).optional().map("true"::equals).orElse(false);
+        if (required && !labelsPrinted.anyPrinted(study.id())) {
+            throw ApiException.invalid(List.of(new ApiException.FieldError("labels", "LABELS_REQUIRED",
+                    "print the study's labels before it is approved "
+                            + "(site setting labels.required_for_study_approval)")));
+        }
+    }
 
     private void makeApproved(Row current, @Nullable String reason) {
         byte[] hash = RecordHasher.contentHash(signedContent(current));
