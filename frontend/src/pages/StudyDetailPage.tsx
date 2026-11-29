@@ -12,6 +12,7 @@ import {
   Group,
   Loader,
   Modal,
+  NumberInput,
   Select,
   SimpleGrid,
   Stack,
@@ -26,13 +27,13 @@ import {
 import { ApiError } from '../api/http';
 import { dictionariesApi, keys } from '../api/masterdata';
 import { studiesApi, studyKeys } from '../api/studies';
-import type { DictionaryValue, Signature, StudyDetails, StudySchedule, StudyUpdateInput } from '../api/types';
+import type { DictionaryValue, Signature, StudyDetails, StudySchedule, StudyTimepoint, StudyUpdateInput } from '../api/types';
 import { RecordHistory } from '../audit/RecordHistory';
 import { useSession } from '../auth/SessionProvider';
 import { goToReauth } from '../auth/navigation';
 import { formatInstant, label } from '../components/format';
 import { toFormErrors } from '../components/formErrors';
-import { IconCalendar, IconEdit, IconReject, IconSend, IconSignature, IconStudy } from '../components/icons';
+import { IconCalendar, IconEdit, IconPlus, IconReject, IconSend, IconSignature, IconStudy } from '../components/icons';
 import { notifyError, notifySuccess } from '../components/notify';
 import { ReasonModal } from '../components/ReasonModal';
 import { StatusBadge } from '../components/StatusBadge';
@@ -259,7 +260,9 @@ export function StudyDetailPage() {
             </Card>
 
             {approved
-              ? can('schedule.view') && <ScheduleCard loading={schedule.isPending} data={schedule.data} />
+              ? can('schedule.view') && (
+                  <ScheduleCard studyId={s.id} data={schedule.data} canChange={s.status === 'APPROVED' && can('schedule.change_date')} />
+                )
               : can('masterdata.view') && (
                   <PullDatePreviewCard versionId={s.protocolVersionId} revision={d.version} fixedDate={s.onStabilityDate} />
                 )}
@@ -378,22 +381,49 @@ function Field({ name, value, onClick }: { name: string; value: string; onClick?
   );
 }
 
-/** The stored schedule of an approved study (URS-SCH-001/002/004). */
-function ScheduleCard({ loading, data }: { loading: boolean; data?: StudySchedule }) {
+/** The stored schedule of an approved study (URS-SCH-001..004): states, windows and changes with reasons. */
+function ScheduleCard({ studyId, data, canChange }: { studyId: string; data?: StudySchedule; canChange: boolean }) {
+  const queryClient = useQueryClient();
+  const [moving, setMoving] = useState<StudyTimepoint | null>(null);
+  const [cancelling, setCancelling] = useState<StudyTimepoint | null>(null);
+  const [adding, setAdding] = useState(false);
+  const changed = (next: StudySchedule, message: string) => {
+    queryClient.setQueryData(studyKeys.schedule(studyId), next);
+    void queryClient.invalidateQueries({ queryKey: studyKeys.all });
+    void queryClient.invalidateQueries({ queryKey: ['audit-history'] });
+    notifySuccess(message);
+  };
+  const cancel = useMutation({
+    mutationFn: ({ tp, reason }: { tp: StudyTimepoint; reason: string }) => studiesApi.cancelTimepoint(tp.id, tp.version, reason),
+    onSuccess: (next, { tp }) => {
+      setCancelling(null);
+      changed(next, `${tp.label} cancelled`);
+    },
+    onError: notifyError,
+  });
+
   return (
     <Card withBorder radius="md" className="arq-fade-in">
-      <Group gap="xs" mb="sm">
-        <ThemeIcon size={28} radius="md" variant="light" color="teal">
-          <IconCalendar />
-        </ThemeIcon>
-        <div>
-          <Title order={5}>Pull schedule</Title>
-          <Text size="xs" c="dimmed">
-            Generated when the study was approved{data?.algorithm ? ` (${data.algorithm})` : ''}.
-          </Text>
-        </div>
+      <Group justify="space-between" mb="sm" wrap="nowrap">
+        <Group gap="xs" wrap="nowrap">
+          <ThemeIcon size={28} radius="md" variant="light" color="teal">
+            <IconCalendar />
+          </ThemeIcon>
+          <div>
+            <Title order={5}>Pull schedule</Title>
+            <Text size="xs" c="dimmed">
+              Generated when the study was approved{data?.algorithm ? ` (${data.algorithm})` : ''}
+              {data ? `. Today at the site: ${formatDay(data.today)}.` : ''}
+            </Text>
+          </div>
+        </Group>
+        {canChange && (
+          <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={() => setAdding(true)}>
+            Add time point
+          </Button>
+        )}
       </Group>
-      {loading || !data ? (
+      {!data ? (
         <Center h={80}>
           <Loader size="sm" />
         </Center>
@@ -405,18 +435,37 @@ function ScheduleCard({ loading, data }: { loading: boolean; data?: StudySchedul
               <Table.Th>Pull date</Table.Th>
               <Table.Th>Window</Table.Th>
               <Table.Th ta="right">Units</Table.Th>
-              <Table.Th>Status</Table.Th>
+              <Table.Th>State</Table.Th>
+              {canChange && <Table.Th />}
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
             {data.timepoints.map((t) => (
-              <Table.Tr key={t.id}>
-                <Table.Td fw={600}>{t.label}</Table.Td>
+              <Table.Tr key={t.id} style={t.state === 'CANCELLED' ? { opacity: 0.6 } : undefined}>
+                <Table.Td>
+                  <Text size="sm" fw={600} td={t.state === 'CANCELLED' ? 'line-through' : undefined}>
+                    {t.label}
+                  </Text>
+                  {!t.fromProtocol && (
+                    <Text size="xs" c="dimmed">
+                      added to this study
+                    </Text>
+                  )}
+                </Table.Td>
                 <Table.Td style={{ fontVariantNumeric: 'tabular-nums' }}>
                   {formatDay(t.pullDate)}
-                  {t.ruleApplied && (
+                  {t.ruleApplied === 'MANUAL' ? (
+                    <Text size="xs" c="orange">
+                      changed by hand (calculated {formatDay(t.calculatedDate)})
+                    </Text>
+                  ) : t.ruleApplied ? (
                     <Text size="xs" c="orange">
                       {formatDay(t.calculatedDate)}: {ruleText(t.ruleApplied)}
+                    </Text>
+                  ) : null}
+                  {t.statusReason && (
+                    <Text size="xs" c="dimmed" lineClamp={2}>
+                      Reason: {t.statusReason}
                     </Text>
                   )}
                 </Table.Td>
@@ -427,14 +476,174 @@ function ScheduleCard({ loading, data }: { loading: boolean; data?: StudySchedul
                 </Table.Td>
                 <Table.Td ta="right">{t.unitsPlanned}</Table.Td>
                 <Table.Td>
-                  <StatusBadge status={t.status} />
+                  <StatusBadge status={t.state} />
                 </Table.Td>
+                {canChange && (
+                  <Table.Td>
+                    {t.status === 'SCHEDULED' && (
+                      <Group gap={4} wrap="nowrap" justify="flex-end">
+                        <Button size="compact-xs" variant="subtle" onClick={() => setMoving(t)}>
+                          Change date
+                        </Button>
+                        <Button size="compact-xs" variant="subtle" color="red" onClick={() => setCancelling(t)}>
+                          Cancel
+                        </Button>
+                      </Group>
+                    )}
+                  </Table.Td>
+                )}
               </Table.Tr>
             ))}
           </Table.Tbody>
         </Table>
       )}
+
+      <ChangePullDate timepoint={moving} today={data?.today} onClose={() => setMoving(null)}
+                      onDone={(next, tp) => {
+                        setMoving(null);
+                        changed(next, `${tp.label} moved`);
+                      }} />
+      <AddTimepoint studyId={studyId} opened={adding} onClose={() => setAdding(false)}
+                    onDone={(next) => {
+                      setAdding(false);
+                      changed(next, 'Time point added');
+                    }} />
+      <ReasonModal
+        opened={cancelling !== null}
+        title={`Cancel ${cancelling?.label ?? ''}`}
+        description="The time point stays in the schedule as cancelled; nothing is pulled for it."
+        confirmLabel="Cancel time point"
+        busy={cancel.isPending}
+        onCancel={() => setCancelling(null)}
+        onConfirm={(reason) => cancelling && cancel.mutate({ tp: cancelling, reason })}
+      />
     </Card>
+  );
+}
+
+function ChangePullDate({
+  timepoint,
+  today,
+  onClose,
+  onDone,
+}: {
+  timepoint: StudyTimepoint | null;
+  today?: string;
+  onClose: () => void;
+  onDone: (s: StudySchedule, tp: StudyTimepoint) => void;
+}) {
+  const [date, setDate] = useState('');
+  const [reason, setReason] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (timepoint) {
+      setDate(timepoint.pullDate);
+      setReason('');
+      setErrors({});
+    }
+  }, [timepoint?.id]);
+  const save = useMutation({
+    mutationFn: (tp: StudyTimepoint) => studiesApi.changePullDate(tp.id, tp.version, date, reason.trim()),
+    onSuccess: (next, tp) => onDone(next, tp),
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 400) {
+        setErrors(toFormErrors(error.errors));
+      }
+      notifyError(error);
+    },
+  });
+  return (
+    <Modal opened={timepoint !== null} onClose={onClose} title={`Change the pull date of ${timepoint?.label ?? ''}`} centered>
+      <Stack>
+        <Text size="sm">
+          Calculated date: {timepoint ? formatDay(timepoint.calculatedDate) : ''}. The new date must be today or later and keep
+          the time points in order. The change and its reason go into the audit trail.
+        </Text>
+        <TextInput type="date" label="New pull date" withAsterisk value={date} min={today}
+                   onChange={(e) => setDate(e.currentTarget.value)} error={errors.pullDate} />
+        <Textarea label="Reason" withAsterisk autosize minRows={2} maxLength={1000} value={reason}
+                  onChange={(e) => setReason(e.currentTarget.value)} error={errors.reason} />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={save.isPending} disabled={reason.trim().length < 3 || !date}
+                  onClick={() => timepoint && save.mutate(timepoint)}>
+            Change date
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
+function AddTimepoint({
+  studyId,
+  opened,
+  onClose,
+  onDone,
+}: {
+  studyId: string;
+  opened: boolean;
+  onClose: () => void;
+  onDone: (s: StudySchedule) => void;
+}) {
+  const [value, setValue] = useState<number | string>('');
+  const [unit, setUnit] = useState<string | null>('MONTH');
+  const [units, setUnits] = useState<number | string>(0);
+  const [reason, setReason] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (opened) {
+      setValue('');
+      setUnit('MONTH');
+      setUnits(0);
+      setReason('');
+      setErrors({});
+    }
+  }, [opened]);
+  const save = useMutation({
+    mutationFn: () =>
+      studiesApi.addTimepoint(studyId, { value: Number(value), unit: unit ?? 'MONTH', unitsPlanned: Number(units), reason: reason.trim() }),
+    onSuccess: onDone,
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 400) {
+        setErrors(toFormErrors(error.errors));
+      }
+      notifyError(error);
+    },
+  });
+  return (
+    <Modal opened={opened} onClose={onClose} title="Add a time point to this study" centered>
+      <Stack>
+        <Text size="sm">
+          Only this study gets the extra pull; the protocol doesn’t change. Its date follows the site’s weekend and holiday
+          rules and must not be in the past.
+        </Text>
+        <Group grow align="flex-start">
+          <NumberInput label="Time point" withAsterisk min={0} max={10000} allowDecimal={false} allowNegative={false}
+                       value={value} onChange={setValue} error={errors.value} />
+          <Select label="Unit" value={unit} onChange={setUnit} error={errors.unit}
+                  data={[
+                    { value: 'MONTH', label: 'months' },
+                    { value: 'WEEK', label: 'weeks' },
+                    { value: 'DAY', label: 'days' },
+                  ]} />
+          <NumberInput label="Units planned" min={0} max={10000} allowDecimal={false} allowNegative={false}
+                       value={units} onChange={setUnits} error={errors.unitsPlanned} />
+        </Group>
+        <Textarea label="Reason" withAsterisk autosize minRows={2} maxLength={1000} value={reason}
+                  onChange={(e) => setReason(e.currentTarget.value)} error={errors.reason} />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={save.isPending} disabled={value === '' || reason.trim().length < 3} onClick={() => save.mutate()}>
+            Add time point
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }
 

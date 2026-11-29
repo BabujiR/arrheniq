@@ -225,8 +225,7 @@ class StudyIT extends PostgresIntegrationTest {
     void parallelLoginsGetUniqueStudyIds() throws Exception {
         LocalDate start = LocalDate.now(ZoneId.of("America/New_York")).plusDays(7);
         int n = 20;
-        ExecutorService pool = Executors.newFixedThreadPool(8);
-        try {
+        try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
             List<Future<MvcResult>> results = new ArrayList<>();
             for (int i = 0; i < n; i++) {
                 String json = loginJson(start, accelerated, "CH-02", null, null).replace("LOT-001", "LOT-P" + i);
@@ -239,12 +238,122 @@ class StudyIT extends PostgresIntegrationTest {
                 codes.addAll(all(STUDY_CODE, body(r)));
             }
             assertEquals(n, codes.size(), "unique study IDs: " + codes);
-        } finally {
-            pool.shutdownNow();
         }
     }
 
+    /** URS-SCH-003/004: move a pull date, add and cancel time points; each needs a reason and is audited. */
+    @Test
+    @Requirement({"URS-SCH-003", "URS-SCH-004"})
+    void anApprovedScheduleIsChangedWithReasons() throws Exception {
+        String study = approvedStudy(longTerm, "CH-01");
+        String schedule = body(call(manager, get("/api/v1/studies/" + study + "/schedule")));
+        String threeM = chunk(schedule, "\"label\":\"3M\"");
+        String tp = first(ID, threeM);
+        long version = Long.parseLong(first(Pattern.compile("\"version\":(\\d+)"), threeM));
+        LocalDate pull = LocalDate.parse(first(Pattern.compile("\"pullDate\":\"([0-9-]+)\""), threeM));
+        String url = "/api/v1/study-timepoints/" + tp + "/pull-date";
+
+        assertEquals(400, send(manager, put(url), change(version, pull.plusDays(1), null)).getResponse().getStatus());
+        assertEquals(400, send(manager, put(url), change(version, LocalDate.now(ZoneId.of("America/New_York"))
+                .minusDays(1), "too early")).getResponse().getStatus());
+        MvcResult late = send(manager, put(url), change(version, pull.plusMonths(4), "after 6M"));
+        assertEquals(400, late.getResponse().getStatus());
+        assertTrue(body(late).contains("must be before 6M"), body(late));
+        assertEquals(403, send(approver, put(url), change(version, pull.plusDays(1), "QA")).getResponse().getStatus(),
+                "QA has no schedule.change_date");
+        MvcResult moved = send(manager, put(url), change(version, pull.plusDays(1), "Chamber maintenance"));
+        assertEquals(200, moved.getResponse().getStatus(), body(moved));
+        String movedTp = chunk(body(moved), "\"label\":\"3M\"");
+        assertTrue(movedTp.contains("\"pullDate\":\"" + pull.plusDays(1) + "\"") && movedTp.contains("\"ruleApplied\":\"MANUAL\"")
+                && movedTp.contains("\"statusReason\":\"Chamber maintenance\""), movedTp);
+
+        MvcResult added = send(manager, post("/api/v1/studies/" + study + "/timepoints"),
+                "{\"value\":1,\"unit\":\"MONTH\",\"unitsPlanned\":2,\"reason\":\"Extra pull requested by QA\"}");
+        assertEquals(200, added.getResponse().getStatus(), body(added));
+        assertEquals(9, count(body(added), "\"seq\":"));
+        assertTrue(chunk(body(added), "\"label\":\"1M\"").contains("\"seq\":1")
+                && chunk(body(added), "\"label\":\"1M\"").contains("\"fromProtocol\":false"), "in date order: " + body(added));
+        assertEquals(400, send(manager, post("/api/v1/studies/" + study + "/timepoints"),
+                "{\"value\":1,\"unit\":\"MONTH\",\"reason\":\"again\"}").getResponse().getStatus());
+
+        String sixM = chunk(body(added), "\"label\":\"6M\"");
+        long sixVersion = Long.parseLong(first(Pattern.compile("\"version\":(\\d+)"), sixM));
+        MvcResult cancelled = send(manager, post("/api/v1/study-timepoints/" + first(ID, sixM) + "/cancel"),
+                "{\"expectedVersion\":" + sixVersion + ",\"reason\":\"Not needed for this lot\"}");
+        assertEquals(200, cancelled.getResponse().getStatus(), body(cancelled));
+        assertTrue(chunk(body(cancelled), "\"label\":\"6M\"").contains("\"state\":\"CANCELLED\""), body(cancelled));
+
+        List<String> trail = auditTrail("STUDY", UUID.fromString(study));
+        assertEquals(3, trail.stream().filter(e -> e.startsWith("SCHEDULE_CHANGE")).count(), trail.toString());
+
+        // an overdue pull shows on the study list and in the schedule
+        ownerSql("UPDATE app.study_timepoint SET scheduled_date = current_date - 10 WHERE id = '" + tp + "'");
+        assertTrue(body(call(manager, get("/api/v1/studies?productId=" + product))).contains("\"overdueCount\":1"));
+        assertTrue(chunk(body(call(manager, get("/api/v1/studies/" + study + "/schedule"))), "\"label\":\"3M\"")
+                .contains("\"state\":\"OVERDUE\""));
+    }
+
+    /** URS-SCH-002, URS-TEN-003: per-site settings, audited, for new schedules only. */
+    @Test
+    @Requirement({"URS-SCH-002", "URS-TEN-003"})
+    void siteSchedulingSettingsAreAuditedAndOnlyAffectNewSchedules() throws Exception {
+        Actor admin = actor("admin", "Ada Admin", List.of(role("TENANT_ADMIN", null)));
+        String study = approvedStudy(accelerated, "CH-02");
+        String before = body(call(manager, get("/api/v1/studies/" + study + "/schedule")));
+
+        assertEquals(403, call(manager, get("/api/v1/scheduling-settings")).getResponse().getStatus());
+        String list = body(call(admin, get("/api/v1/scheduling-settings")));
+        String s1 = chunk(list, "\"siteCode\":\"S1\"");
+        assertTrue(s1.contains("\"sundayRule\":\"MOVE_BEFORE\"") && s1.contains("\"siteOverrides\":[]"), s1);
+        String site = first(Pattern.compile("\"siteId\":\"([0-9a-f-]{36})\""), s1);
+        long version = Long.parseLong(first(Pattern.compile("\"version\":(\\d+)"), s1));
+        String url = "/api/v1/scheduling-settings/" + site;
+
+        assertEquals(400, send(admin, put(url), settings(version, "[\"2030-12-25\",\"2030-12-25\"]")).getResponse()
+                .getStatus(), "a holiday listed twice");
+        MvcResult saved = send(admin, put(url), settings(version, "[\"2030-12-25\",\"2030-01-01\"]"));
+        assertEquals(200, saved.getResponse().getStatus(), body(saved));
+        assertTrue(body(saved).contains("\"pullWindowDays\":3") && body(saved).contains("\"saturdayRule\":\"MOVE_AFTER\"")
+                && body(saved).contains("\"holidays\":[\"2030-01-01\",\"2030-12-25\"]")
+                && body(saved).contains("scheduling.pull_window_days"), body(saved));
+        assertEquals(409, send(admin, put(url), settings(version, "[]")).getResponse().getStatus(), "stale version");
+        assertEquals(before, body(call(manager, get("/api/v1/studies/" + study + "/schedule"))),
+                "existing schedules keep their dates and windows");
+        assertTrue(auditTrail("SITE", UUID.fromString(site)).getLast().contains("holidayCalendar"));
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    private String approvedStudy(String protocolVersion, String location) throws Exception {
+        LocalDate start = LocalDate.now(ZoneId.of("America/New_York")).plusDays(7);
+        String study = all(ID, body(send(manager, post("/api/v1/studies"), loginJson(start, protocolVersion, location,
+                null, null)))).getFirst();
+        ok(send(manager, post("/api/v1/studies/" + study + "/submit"), "{\"expectedVersion\":0}"));
+        ok(approve(approver, study, 1));
+        return study;
+    }
+
+    private static String change(long version, LocalDate date, @Nullable String reason) {
+        return "{\"expectedVersion\":" + version + ",\"pullDate\":\"" + date + "\""
+                + (reason == null ? "" : ",\"reason\":\"" + reason + "\"") + "}";
+    }
+
+    private static String settings(long version, String holidays) {
+        return """
+                {"expectedVersion":%d,"saturdayRule":"MOVE_AFTER","sundayRule":"MOVE_AFTER","holidayRule":"MOVE_AFTER",
+                 "pullWindowDays":3,"holidays":%s,"reason":"New site calendar"}""".formatted(version, holidays);
+    }
+
+    /** The JSON object (between "},{") of a list that contains {@code marker}. */
+    private static String chunk(String json, String marker) {
+        for (String c : json.split("},\\{")) {
+            if (c.contains(marker)) {
+                return c;
+            }
+        }
+        throw new AssertionError("nothing with " + marker + " in " + json);
+    }
+
 
     private String loginJson(LocalDate start, String protocol1, String location1, @Nullable String protocol2,
                                     @Nullable String location2) {
@@ -334,7 +443,7 @@ class StudyIT extends PostgresIntegrationTest {
         return new Actor(id, auth, session, xsrf);
     }
 
-    private static UserInvitationService.RoleAssignment role(String code, String site) {
+    private static UserInvitationService.RoleAssignment role(String code, @Nullable String site) {
         return new UserInvitationService.RoleAssignment(code, site);
     }
 

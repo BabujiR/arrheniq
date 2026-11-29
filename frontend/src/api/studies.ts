@@ -36,4 +36,12 @@ export const studiesApi = {
   discard: (id: string, expectedVersion: number, reason: string) =>
     api<void>('POST', `/api/v1/studies/${id}/discard`, { expectedVersion, reason }),
   schedule: (id: string) => api<StudySchedule>('GET', `/api/v1/studies/${id}/schedule`),
+  addTimepoint: (
+    studyId: string,
+    input: { value: number; unit: string; label?: string; unitsPlanned: number; reason: string },
+  ) => api<StudySchedule>('POST', `/api/v1/studies/${studyId}/timepoints`, input),
+  changePullDate: (timepointId: string, expectedVersion: number, pullDate: string, reason: string) =>
+    api<StudySchedule>('PUT', `/api/v1/study-timepoints/${timepointId}/pull-date`, { expectedVersion, pullDate, reason }),
+  cancelTimepoint: (timepointId: string, expectedVersion: number, reason: string) =>
+    api<StudySchedule>('POST', `/api/v1/study-timepoints/${timepointId}/cancel`, { expectedVersion, reason }),
 };

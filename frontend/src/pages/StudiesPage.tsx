@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Button, Group, SegmentedControl, TextInput } from '@mantine/core';
+import { Badge, Button, Group, SegmentedControl, TextInput } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import type { ColDef, ICellRendererParams } from 'ag-grid-community';
 import { studiesApi, studyKeys } from '../api/studies';
@@ -38,8 +38,20 @@ const columns: ColDef<StudySummary>[] = [
   {
     colId: 'next',
     headerName: 'Next pull',
-    maxWidth: 150,
-    valueGetter: (p) => (p.data?.nextPullDate ? formatDay(p.data.nextPullDate) : ''),
+    minWidth: 220,
+    maxWidth: 240,
+    valueGetter: (p) => p.data?.nextPullDate ?? '',
+    cellRenderer: (p: ICellRendererParams<StudySummary>) =>
+      p.data?.nextPullDate ? (
+        <Group h="100%" gap={6} wrap="nowrap">
+          <span>{formatDay(p.data.nextPullDate)}</span>
+          {p.data.overdueCount > 0 && (
+            <Badge size="sm" color="red" variant="light">
+              {p.data.overdueCount} overdue
+            </Badge>
+          )}
+        </Group>
+      ) : null,
   },
   {
     colId: 'status',

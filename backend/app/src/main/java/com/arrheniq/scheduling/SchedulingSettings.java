@@ -63,6 +63,17 @@ class SchedulingSettings {
                 rule(HOLIDAY, site, tenant), holidays);
     }
 
+    /** The setting keys this site overrides (site-level rows); the others come from the tenant default. */
+    List<String> siteOverrides(UUID siteId) {
+        return jdbc.sql("""
+                SELECT setting_key FROM app.tenant_setting
+                 WHERE site_id = ? AND setting_key IN (?, ?, ?, ?) AND deleted_at IS NULL ORDER BY setting_key
+                """)
+            .params(siteId, SATURDAY, SUNDAY, HOLIDAY, WINDOW)
+            .query((rs, _) -> rs.getString(1))
+            .list();
+    }
+
     /** {@code scheduling.pull_window_days}: a pull is on time within ± this many days (BR-036). */
     int windowDays(UUID siteId) {
         String value = jdbc.sql("""

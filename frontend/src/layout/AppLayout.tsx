@@ -25,7 +25,7 @@ import { IconCalendar, IconCollapse, IconExpand, IconHome, IconList, IconLogout,
 import { CopyrightLine } from './Footer';
 
 interface NavItem {
-  to: '/' | '/studies' | '/products' | '/specifications' | '/protocols' | '/test-methods' | '/lists';
+  to: '/' | '/studies' | '/products' | '/specifications' | '/protocols' | '/test-methods' | '/lists' | '/settings/scheduling';
   label: string;
   description: string;
   icon: ReactNode;
@@ -40,6 +40,7 @@ const NAV: NavItem[] = [
   { to: '/protocols', label: 'Protocols', description: 'Time points, test plan, units', icon: <IconCalendar size={20} />, permission: 'masterdata.view' },
   { to: '/test-methods', label: 'Test library', description: 'Methods, units, limits', icon: <IconTest size={20} />, permission: 'masterdata.view' },
   { to: '/lists', label: 'Lists', description: 'Conditions, units, ICH templates', icon: <IconList size={20} />, permission: 'masterdata.view' },
+  { to: '/settings/scheduling', label: 'Scheduling', description: 'Weekends, holidays, windows', icon: <IconCalendar size={20} />, permission: 'config.manage' },
 ];
 
 function initials(name: string): string {

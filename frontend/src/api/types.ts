@@ -376,6 +376,8 @@ export interface StudySummary {
   onStabilityDate: string;
   status: StudyStatus;
   nextPullDate: string | null;
+  /** pulls whose window has passed without a pull (site calendar date) */
+  overdueCount: number;
 }
 
 export interface StudyDetails {
@@ -403,25 +405,53 @@ export interface StudyDetails {
   updatedAt: string | null;
 }
 
+export type PullState = 'UPCOMING' | 'DUE' | 'OVERDUE' | 'PULLED' | 'IN_TESTING' | 'COMPLETED' | 'TERMINATED' | 'CANCELLED';
+
 export interface StudyTimepoint {
   id: string;
+  version: number;
   seq: number;
   label: string;
   value: number;
   unit: TimeUnit;
   calculatedDate: string;
   pullDate: string;
+  /** e.g. SUNDAY_TO_PREVIOUS_WORKDAY, or MANUAL after a change by hand */
   ruleApplied: string | null;
   windowFrom: string;
   windowTo: string;
   unitsPlanned: number;
-  status: 'SCHEDULED' | 'PULLED' | 'IN_TESTING' | 'COMPLETED' | 'TERMINATED';
+  status: 'SCHEDULED' | 'PULLED' | 'IN_TESTING' | 'COMPLETED' | 'TERMINATED' | 'CANCELLED';
+  /** where the pull stands today (site calendar date) */
+  state: PullState;
+  /** reason of the last manual change or the cancellation */
+  statusReason: string | null;
+  /** false for a time point added to this study only */
+  fromProtocol: boolean;
 }
 
 export interface StudySchedule {
   studyId: string;
   algorithm: string | null;
+  /** today at the study's site */
+  today: string;
   timepoints: StudyTimepoint[];
+}
+
+/** One site's scheduling settings (GET /api/v1/scheduling-settings). */
+export interface SiteScheduling {
+  siteId: string;
+  siteCode: string;
+  siteName: string;
+  timeZone: string;
+  version: number;
+  saturdayRule: 'LEAVE' | 'MOVE_BEFORE' | 'MOVE_AFTER';
+  sundayRule: 'LEAVE' | 'MOVE_BEFORE' | 'MOVE_AFTER';
+  holidayRule: 'LEAVE' | 'MOVE_BEFORE' | 'MOVE_AFTER';
+  pullWindowDays: number;
+  holidays: string[];
+  /** setting keys the site sets itself; the others are tenant defaults */
+  siteOverrides: string[];
 }
 
 export interface StudyLoginInput {

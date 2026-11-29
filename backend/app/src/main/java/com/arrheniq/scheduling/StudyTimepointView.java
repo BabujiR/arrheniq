@@ -6,9 +6,12 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * One time point of a study's schedule (URS-SCH-001/002/004/007): when it is due, why the date moved, the pull
- * window (± {@code scheduling.pull_window_days}) and its status.
+ * One time point of a study's schedule (URS-SCH-001/002/003/004/007): when it is due, why the date moved (a rule,
+ * or {@code MANUAL} with {@code statusReason}), the pull window (± {@code scheduling.pull_window_days}), its stored
+ * status and where it stands today ({@link PullState}). {@code fromProtocol} is false for time points added to this
+ * study only.
  */
-public record StudyTimepointView(UUID id, int seq, String label, long value, String unit, LocalDate calculatedDate,
-                                 LocalDate pullDate, @Nullable String ruleApplied, LocalDate windowFrom,
-                                 LocalDate windowTo, int unitsPlanned, String status) { }
+public record StudyTimepointView(UUID id, long version, int seq, String label, long value, String unit,
+                                 LocalDate calculatedDate, LocalDate pullDate, @Nullable String ruleApplied,
+                                 LocalDate windowFrom, LocalDate windowTo, int unitsPlanned, String status,
+                                 PullState state, @Nullable String statusReason, boolean fromProtocol) { }

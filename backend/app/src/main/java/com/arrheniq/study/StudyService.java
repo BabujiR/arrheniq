@@ -65,8 +65,14 @@ public class StudyService {
                    s.on_stability_date, s.status,
                    (SELECT min(t.scheduled_date) FROM app.study_timepoint t
                      WHERE t.tenant_id = s.tenant_id AND t.study_id = s.id AND t.status = 'SCHEDULED'
-                       AND t.deleted_at IS NULL) AS next_pull_date
+                       AND t.deleted_at IS NULL) AS next_pull_date,
+                   (SELECT count(*) FROM app.study_timepoint t
+                     WHERE t.tenant_id = s.tenant_id AND t.study_id = s.id AND t.status = 'SCHEDULED'
+                       AND t.deleted_at IS NULL
+                       AND t.scheduled_date + t.window_days_after < (now() AT TIME ZONE st.time_zone)::date
+                   ) AS overdue_count
               FROM app.study s
+              JOIN app.site st ON st.tenant_id = s.tenant_id AND st.id = s.site_id
               JOIN app.product p ON p.tenant_id = s.tenant_id AND p.id = s.product_id
               JOIN app.protocol_version pv ON pv.tenant_id = s.tenant_id AND pv.id = s.protocol_version_id
               JOIN app.protocol pr ON pr.tenant_id = pv.tenant_id AND pr.id = pv.protocol_id
@@ -88,7 +94,7 @@ public class StudyService {
             rs.getInt("protocol_version_no"), rs.getString("study_type"), rs.getObject("spec_version_id", UUID.class),
             rs.getString("spec_number"), rs.getInt("spec_version_no"),
             rs.getObject("on_stability_date", LocalDate.class), rs.getString("status"),
-            rs.getObject("next_pull_date", LocalDate.class));
+            rs.getObject("next_pull_date", LocalDate.class), rs.getInt("overdue_count"));
 
     /** The editable fields and workflow columns of one study row. */
     private record Row(UUID id, long version, String status, UUID siteId, UUID productId, String studyCode,

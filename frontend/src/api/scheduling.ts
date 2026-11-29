@@ -1,4 +1,5 @@
 import { api } from './http';
+import type { SiteScheduling } from './types';
 
 export type DateRule = 'LEAVE' | 'MOVE_BEFORE' | 'MOVE_AFTER';
 
@@ -20,6 +21,19 @@ export interface PullDatePreview {
 }
 
 export const schedulingApi = {
+  settings: () => api<SiteScheduling[]>('GET', '/api/v1/scheduling-settings'),
+  updateSettings: (
+    siteId: string,
+    input: {
+      expectedVersion: number;
+      saturdayRule: DateRule;
+      sundayRule: DateRule;
+      holidayRule: DateRule;
+      pullWindowDays: number;
+      holidays: string[];
+      reason: string | null;
+    },
+  ) => api<SiteScheduling>('PUT', `/api/v1/scheduling-settings/${siteId}`, input),
   pullDates: (protocolVersionId: string, onStabilityDate: string) =>
     api<PullDatePreview>(
       'GET',
