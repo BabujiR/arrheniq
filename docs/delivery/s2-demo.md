@@ -25,8 +25,9 @@ What the demo data holds (product PAR-500, Paracetamol 500 mg tablets, site NJ):
 
 | Lot | Study | State | What it shows |
 |-----|-------|-------|---------------|
-| P-2611 | two studies: 25 °C/60 % RH (CH-01) and 40 °C/75 % RH (CH-02) | approved | 3M pulls due in the next days; the long-term 6M pull moved by hand |
+| P-2611 | two studies: 25 °C/60 % RH (CH-01) and 40 °C/75 % RH (CH-02) | approved | 3M pulls due now; the long-term 6M pull moved by hand; initial pulls cancelled (results from batch release) |
 | P-2612 | 40 °C/75 % RH (CH-02) | approved | initial pull overdue |
+| P-2615 | 40 °C/75 % RH (CH-02) | approved | 3M pull falls on next week's Sunday and is moved to Friday by the weekend rule |
 | P-2604 | 25 °C/60 % RH (CH-01) | approved, back-entry | started on paper seven months ago; initial, 3M, 6M back-entered |
 | P-2613 | 40 °C/75 % RH (CH-02) | in review | approved live in step 6 |
 | P-2614 | 40 °C/75 % RH (CH-02) | draft | |
@@ -36,19 +37,31 @@ What the demo data holds (product PAR-500, Paracetamol 500 mg tablets, site NJ):
 **1. Home (smanager, 1 min).** Sign in as `smanager`. Point out the “Pulls this week” card: overdue, due now,
 later this week, and the next pulls. *Say:* “This is the first thing a stability coordinator sees in the morning.”
 
-**2. Pull work list (smanager, 2 min).** Click “Open work list” (or Pulls in the menu).
-- The overdue P-2612 initial pull is at the top with a red banner, although its date is last week: overdue pulls never
-  drop out of the list.
-- The P-2611 3M pulls are DUE: today is inside their window (pull date ± 3 days, the site setting).
-- A pull date with `*` was moved by a rule; hover it (e.g. “Sunday → previous working day”).
-- Filter by chamber CH-02, then by state Overdue. Click “Export CSV” and open the file.
-- Click ‹ › to page through weeks; “This week” comes back.
+**2. Pull work list (smanager, 2–3 min).** Click “Open work list” on the Home card, or Pulls in the menu. The page
+opens on the week list for the current week (Monday to Sunday). Each row is one pull: one time point of one study.
+- **Overdue first.** The P-2612 initial pull is at the top, in red, with a banner above the list: its pull window
+  (pull date ± 3 days) has ended and it hasn't been pulled. Overdue pulls are listed in every week you look at, not
+  only the week of their date, so a late pull can't be lost by paging forward.
+- **Due now.** The two P-2611 3M pulls (one per chamber) are DUE: today is inside their window. A due pull is
+  also listed even when its date is in next week, as long as its window has started (on a Sunday the window of
+  Monday's pull already has).
+- **The columns:** pull date, window, state, study, time point, product and lot, condition, chamber, units to
+  pull, site. Hover the product or chamber for the full name.
+- **Pull dates moved by a rule.** Click › to go to next week. The P-2615 3M pull is on a Friday with `*` after the
+  date: its calculated date is a Sunday, and the site rule moves Sunday pulls to the previous working day. Hover the
+  date: “Sunday → previous working day”. The original date and the rule are kept on the study's schedule too.
+- **Filters** (they only filter what's on screen): choose chamber CH-02, and the list shrinks to the pulls in that
+  chamber; then click state “Overdue”, and only P-2612 is left. Clear the chamber (×) and set state back to All.
+- **Export CSV** downloads exactly the rows shown (`pulls-<from>-to-<to>.csv`); open it in Excel. *Ask:* which
+  columns are missing for the chamber walk?
+- **Paging:** ‹ and › move a week back or forward; “This week” returns to the current week. Clicking a row opens
+  the study.
 
 **3. Month calendar (smanager, 1 min).** Switch to Month and page to December. Weekends and the site holidays (24
 and 25 Dec) are shaded; today is outlined; each pull is colour-coded by state. Hover “Holiday”. *Ask:* would they
 plan the chamber walk from this view or from the list?
 
-**4. A study's schedule and a manual change (smanager, 2 min).** Click the P-2611 long-term pull. On the study page
+**4. A study's schedule and a manual change (smanager, 2 min).** Click the P-2611 long-term pull (CH-01). On the study page
 the schedule shows every time point with its calculated date, pull date, window and state. The 6M pull was moved
 by hand: show the reason (“Chamber CH-01 is serviced that week”) next to it; the audit trail has who changed it,
 when, and the old and new date. Change another future pull date yourself; a reason is required, and the work list shows

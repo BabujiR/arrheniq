@@ -20,7 +20,8 @@ import java.util.UUID;
 
 /**
  * Pulls across studies for the work list and calendar (URS-SCH-005). Read-only; sites in the user's
- * {@code schedule.view} scope. Overdue pulls are always included so they can't drop out of sight.
+ * {@code schedule.view} scope. Pulls whose window has started (due now or overdue) are always included, whatever the
+ * range, so they can't drop out of sight when the window spans two weeks or the pull is late.
  */
 @Service
 public class PullCalendarService {
@@ -83,7 +84,7 @@ public class PullCalendarService {
                    AND t.status = 'SCHEDULED'
                    AND (t.scheduled_date BETWEEN ? AND ?
                         OR (NOT t.back_entered
-                            AND t.scheduled_date + t.window_days_after < (now() AT TIME ZONE st.time_zone)::date))
+                            AND t.scheduled_date - t.window_days_before <= (now() AT TIME ZONE st.time_zone)::date))
                 """ + where + " ORDER BY t.scheduled_date, s.study_code, t.seq LIMIT 2000")
             .params(all)
             .query((rs, _) -> {

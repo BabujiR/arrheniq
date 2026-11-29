@@ -177,10 +177,21 @@ class LocalStudyDemoData implements ApplicationRunner {
                         List.of(new TestInput(appear, all(3)), new TestInput(assay, all(3)),
                                 new TestInput(impTot, all(3)), new TestInput(diss, List.of(0, 2)))));
 
-        // lot placed almost three months ago under both conditions: its 3M pulls are due this week
+        // lot placed almost three months ago under both conditions: its 3M pulls are due now (window ± 3 days)
         List<StudySummary> due = login(par.product().id(), specV1.id(), "P-2611", today.minusMonths(3).plusDays(2),
                 List.of(new ConditionInput(longTerm, "CH-01"), new ConditionInput(accelerated, "CH-02")), null);
-        due.forEach(s -> studies.submit(s.id(), 0));
+        due.forEach(s -> {
+            studies.submit(s.id(), 0);
+            initialFromRelease(s.id());
+        });
+
+        // placed three months before next week's Sunday: its 3M pull falls on that Sunday and the weekend rule moves
+        // it to the Friday before, so next week's list shows a pull date moved by a rule
+        LocalDate nextSunday = today.plusDays(14 - today.getDayOfWeek().getValue());
+        StudySummary moved = login(par.product().id(), specV1.id(), "P-2615", nextSunday.minusMonths(3),
+                List.of(new ConditionInput(accelerated, "CH-02")), null).getFirst();
+        studies.submit(moved.id(), 0);
+        initialFromRelease(moved.id());
         // the 6M pull of the long-term study moved by hand
         UUID lt = due.stream().filter(s -> s.conditionCode().equals("25C60RH")).findFirst().orElseThrow().id();
         StudyTimepointView sixM = schedules.schedule(lt).timepoints().stream()
@@ -223,6 +234,13 @@ class LocalStudyDemoData implements ApplicationRunner {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** A lot placed months ago has its initial results from release testing: the initial pull is cancelled. */
+    private void initialFromRelease(UUID study) {
+        StudyTimepointView initial = schedules.schedule(study).timepoints().stream()
+                .filter(t -> t.label().equals("Initial")).findFirst().orElseThrow();
+        schedules.cancel(initial.id(), initial.version(), "Initial results taken from batch release testing");
+    }
 
     private List<StudySummary> login(UUID product, UUID specVersion, String lot, LocalDate start,
                                      List<ConditionInput> conditions, @Nullable String notes) {
