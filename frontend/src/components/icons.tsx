@@ -124,6 +124,16 @@ export const IconStudy = (p: P) => (
   </Svg>
 );
 
+/** Settings: a gear. */
+export const IconSettings = (p: P) => (
+  <Svg name="settings" {...p}>
+    <circle className="d" cx="12" cy="12" r="3" />
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" />
+    <circle cx="12" cy="12" r="6.2" />
+  </Svg>
+);
+
 export const IconPlus = (p: P) => (
   <Svg name="plus" {...p}>
     <path d="M12 5v14M5 12h14" />

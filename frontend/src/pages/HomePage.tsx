@@ -8,7 +8,7 @@ import type { Product } from '../api/types';
 import { useSession } from '../auth/SessionProvider';
 import { EmptyState } from '../components/EmptyState';
 import { formatInstant } from '../components/format';
-import { IconApproved, IconCalendar, IconCheck, IconDraft, IconHome, IconPlus, IconProduct, IconReview, IconSpec, IconStudy, IconTest } from '../components/icons';
+import { IconApproved, IconCalendar, IconCheck, IconDraft, IconHome, IconList, IconPlus, IconProduct, IconReview, IconSpec, IconStudy, IconTest } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
 import { useCountUp } from '../components/useCountUp';
@@ -168,6 +168,11 @@ export function HomePage() {
         <Card withBorder radius="md" className="arq-fade-in">
           <CardTitle icon={<IconPlus />} color="arqIndigo" title="Quick actions" />
           <Group>
+            {can('study.create') && (
+              <Button leftSection={<IconStudy />} variant="light" onClick={() => void navigate({ to: '/studies/new' })}>
+                Log in study
+              </Button>
+            )}
             {can('product.manage') && (
               <Button leftSection={<IconProduct />} variant="light"
                       onClick={() => void navigate({ to: '/products', search: { new: '1' } })}>
@@ -181,7 +186,7 @@ export function HomePage() {
               </Button>
             )}
             {canView && (
-              <Button variant="subtle" onClick={() => void navigate({ to: '/products' })}>
+              <Button leftSection={<IconList />} variant="light" onClick={() => void navigate({ to: '/products' })}>
                 Browse products
               </Button>
             )}
