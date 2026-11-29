@@ -203,7 +203,7 @@ public class PullService {
             }
 
             UUID entry = ledger.append(new InventoryLedger.NewEntry(s.id(), tp.id(), InventoryEntryType.PULL, -units,
-                    pulledOn, null, null, scanned, comment, null));
+                    pulledOn, null, null, scanned, comment, null, null));
             int n = jdbc.sql("""
                     UPDATE app.study_timepoint SET status = 'PULLED', pulled_on = ?, pulled_at = clock_timestamp(),
                            pulled_by = ?, pulled_out_of_window = ?, version = version + 1,

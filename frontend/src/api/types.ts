@@ -601,7 +601,30 @@ export interface StudyInventory {
     reversesEntryId: string | null;
     reversedBy: string | null;
     recordedAt: string;
+    /** destruction: the named witness, and the two e-signatures (URS-INV-006) */
+    witnessUserId: string | null;
+    performerSignature: { name: string; signedAt: string } | null;
+    witnessSignature: { name: string; signedAt: string } | null;
   }[];
+}
+
+/** Someone who can witness a destruction. */
+export interface DestructionWitness {
+  userId: string;
+  name: string;
+}
+
+/** A destruction waiting for the current user's witness signature. */
+export interface AwaitingWitness {
+  entryId: string;
+  studyId: string;
+  studyCode: string;
+  productCode: string;
+  lotNumber: string;
+  units: number;
+  destroyedOn: string;
+  method: string;
+  destroyedBy: string;
 }
 
 /** One pull to record (POST /api/v1/pulls/record). */

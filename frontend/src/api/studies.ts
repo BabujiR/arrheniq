@@ -1,5 +1,5 @@
 import { api } from './http';
-import type { SpecImpact, StudyDetails, StudyInventory, StudyLoginInput, StudySchedule, StudySummary, StudyUpdateInput } from './types';
+import type { AwaitingWitness, DestructionWitness, SpecImpact, StudyDetails, StudyInventory, StudyLoginInput, StudySchedule, StudySummary, StudyUpdateInput } from './types';
 
 export const studyKeys = {
   all: ['studies'] as const,
@@ -51,6 +51,17 @@ export const studiesApi = {
   /** undoes one pull, extra pull or destruction with a reversal entry (URS-INV-005) */
   reverseEntry: (entryId: string, reason: string) =>
     api<StudyInventory>('POST', `/api/v1/inventory-entries/${entryId}/reverse`, { reason }),
+  /** who can witness a destruction of this study (URS-INV-006) */
+  destructionWitnesses: (studyId: string) =>
+    api<DestructionWitness[]>('GET', `/api/v1/studies/${studyId}/destruction-witnesses`),
+  /** records a destruction, e-signed by the current user (after re-authentication for the study) */
+  destroy: (
+    studyId: string,
+    input: { expectedVersion: number; units: number; destroyedOn: string; method: string; witnessUserId: string; comment?: string },
+  ) => api<StudyInventory>('POST', `/api/v1/studies/${studyId}/destroy`, input),
+  /** the named witness signs the destruction (after re-authentication for the entry) */
+  witnessDestruction: (entryId: string) => api<StudyInventory>('POST', `/api/v1/inventory-entries/${entryId}/witness`, {}),
+  awaitingMyWitness: () => api<AwaitingWitness[]>('GET', '/api/v1/destructions/awaiting-my-witness'),
   addTimepoint: (
     studyId: string,
     input: { value: number; unit: string; label?: string; unitsPlanned: number; reason: string },

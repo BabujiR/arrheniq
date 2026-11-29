@@ -9,7 +9,7 @@ import type { Product, PullItem } from '../api/types';
 import { useSession } from '../auth/SessionProvider';
 import { EmptyState } from '../components/EmptyState';
 import { formatInstant } from '../components/format';
-import { IconApproved, IconCalendar, IconCheck, IconDraft, IconHome, IconList, IconPlus, IconProduct, IconPull, IconReview, IconSpec, IconStudy, IconTest } from '../components/icons';
+import { IconApproved, IconArchive, IconCalendar, IconCheck, IconDraft, IconHome, IconList, IconPlus, IconProduct, IconPull, IconReview, IconSpec, IconStudy, IconTest } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
 import { useCountUp } from '../components/useCountUp';
@@ -64,6 +64,11 @@ export function HomePage() {
     enabled: can('study.view'),
   });
 
+  const awaitingWitness = useQuery({
+    queryKey: ['destructions-awaiting-witness'],
+    queryFn: () => studiesApi.awaitingMyWitness(),
+    enabled: can('schedule.view'),
+  });
   const week = weekStart(todayIso());
   const pulls = useQuery({
     queryKey: pullKeys.range(week, addDays(week, 6)),
@@ -120,7 +125,17 @@ export function HomePage() {
         open: () => void navigate({ to: '/protocols/$protocolId', params: { protocolId: pr.id }, search: { v: pr.openVersionId! } }),
       })),
   ];
-  const waiting = items('IN_REVIEW', 'approve');
+  const waiting = [
+    ...(awaitingWitness.data ?? []).map((w) => ({
+      key: `w-${w.entryId}`,
+      icon: <IconArchive size={16} />,
+      title: `Witness destruction · study ${w.studyCode} · ${w.productCode} lot ${w.lotNumber}`,
+      detail: `${w.units} units, ${w.method}, by ${w.destroyedBy} on ${formatDay(w.destroyedOn)}`,
+      status: 'SIGN',
+      open: () => void navigate({ to: '/studies/$studyId', params: { studyId: w.studyId } }),
+    })),
+    ...items('IN_REVIEW', 'approve'),
+  ];
   const drafts = items('DRAFT', 'manage');
   const canApproveAny = can('product.approve') || can('spec.approve') || can('protocol.approve') || can('study.approve');
   const canManageAny = can('product.manage') || can('spec.manage') || can('protocol.manage') || can('study.create');
@@ -157,9 +172,9 @@ export function HomePage() {
       )}
 
       <SimpleGrid cols={{ base: 1, md: 2 }}>
-        {canApproveAny && (
+        {(canApproveAny || (awaitingWitness.data?.length ?? 0) > 0) && (
           <Card withBorder radius="md" className="arq-fade-in">
-            <CardTitle icon={<IconReview />} color="yellow" title="Waiting for your approval" />
+            <CardTitle icon={<IconReview />} color="yellow" title="Waiting for your signature" />
             <WorkList loading={loading} items={waiting} empty={
               <EmptyState icon={<IconCheck />} title="All caught up" hint="Nothing is waiting for your approval." />
             } />

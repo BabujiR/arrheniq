@@ -114,7 +114,7 @@ public class InventoryActionService {
         }
         audit.open("inventory.extra_pull");
         ledger.append(new InventoryLedger.NewEntry(study.id(), current.id(), InventoryEntryType.EXTRA_PULL, -units,
-                on, null, null, null, comment, null));
+                on, null, null, null, comment, null, null));
         record(study, "EXTRA_PULL", comment, List.of(
                 new FieldChange("tp." + current.label() + ".extraPulled", null, (long) units),
                 new FieldChange("inventory.extraPulledOn", null, on.toString())));
@@ -154,7 +154,7 @@ public class InventoryActionService {
 
         audit.open("inventory.reversal");
         ledger.append(new InventoryLedger.NewEntry(study.id(), e.timepointId(), InventoryEntryType.REVERSAL,
-                -e.quantity(), today(study.siteId()), null, null, null, why, e.id()));
+                -e.quantity(), today(study.siteId()), null, null, null, why, e.id(), null));
         if (reopen != null) {
             CurrentUser me = CurrentUserHolder.require();
             int n = jdbc.sql("""

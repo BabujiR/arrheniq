@@ -24,7 +24,8 @@ class InventoryLedger {
     /** A movement to record. {@code quantity} is signed (+ in, − out). */
     record NewEntry(UUID studyId, @Nullable UUID timepointId, InventoryEntryType type, int quantity,
                     LocalDate performedOn, @Nullable UUID witnessUserId, @Nullable String method,
-                    @Nullable String scannedLabel, @Nullable String comment, @Nullable UUID reversesEntryId) { }
+                    @Nullable String scannedLabel, @Nullable String comment, @Nullable UUID reversesEntryId,
+                    @Nullable UUID performerSignatureId) { }
 
     private final JdbcClient jdbc;
 
@@ -48,13 +49,14 @@ class InventoryLedger {
         jdbc.sql("""
                 INSERT INTO app.inventory_entry (tenant_id, id, created_by, study_id, study_timepoint_id, entry_type,
                                                  quantity, reverses_entry_id, performed_on, performed_by,
-                                                 witness_user_id, method, scanned_label, comment)
-                VALUES (app.current_tenant(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                                 witness_user_id, method, scanned_label, comment,
+                                                 performer_signature_id)
+                VALUES (app.current_tenant(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """)
             // as a list: several values may be NULL (JdbcClient's varargs are declared non-null)
             .params(Arrays.asList(id, me, e.studyId(), e.timepointId(), e.type().name(), e.quantity(),
                     e.reversesEntryId(), e.performedOn(), me, e.witnessUserId(), e.method(), e.scannedLabel(),
-                    e.comment()))
+                    e.comment(), e.performerSignatureId()))
             .update();
         return id;
     }
@@ -63,7 +65,9 @@ class InventoryLedger {
     List<StudyInventory.Entry> entries(UUID studyId) {
         return jdbc.sql("""
                 SELECT e.id, e.entry_type, e.quantity, e.performed_on, e.study_timepoint_id, e.comment, e.method,
-                       e.scanned_label, e.reverses_entry_id, e.created_at,
+                       e.scanned_label, e.reverses_entry_id, e.created_at, e.witness_user_id,
+                       ps.signer_name AS performer_signer, ps.signed_at AS performer_signed_at,
+                       ws.signer_name AS witness_signer, ws.signed_at AS witness_signed_at,
                        COALESCE(u.display_name, u.username, '?') AS performed_by,
                        COALESCE(w.display_name, w.username) AS witness,
                        CASE WHEN e.study_timepoint_id IS NULL THEN NULL ELSE COALESCE(t.label, '') END
@@ -74,6 +78,11 @@ class InventoryLedger {
                   LEFT JOIN app.app_user u ON u.tenant_id = e.tenant_id AND u.id = e.performed_by
                   LEFT JOIN app.app_user w ON w.tenant_id = e.tenant_id AND w.id = e.witness_user_id
                   LEFT JOIN app.study_timepoint t ON t.tenant_id = e.tenant_id AND t.id = e.study_timepoint_id
+                  LEFT JOIN audit.e_signature ps ON ps.tenant_id = e.tenant_id AND ps.id = e.performer_signature_id
+                  LEFT JOIN LATERAL (SELECT x.signer_name, x.signed_at FROM audit.e_signature x
+                                      WHERE x.tenant_id = e.tenant_id AND x.record_type = 'INVENTORY_ENTRY'
+                                        AND x.record_id = e.id AND x.meaning = 'WITNESSED'
+                                      ORDER BY x.signed_at DESC LIMIT 1) ws ON true
                  WHERE e.study_id = ?
                  ORDER BY e.created_at, e.id
                 """)
@@ -84,7 +93,12 @@ class InventoryLedger {
                     rs.getString("witness"), rs.getObject("study_timepoint_id", UUID.class),
                     rs.getString("timepoint_label"), rs.getString("comment"), rs.getString("method"),
                     rs.getString("scanned_label"), rs.getObject("reverses_entry_id", UUID.class),
-                    rs.getObject("reversed_by", UUID.class), rs.getObject("created_at", OffsetDateTime.class)))
+                    rs.getObject("reversed_by", UUID.class), rs.getObject("created_at", OffsetDateTime.class),
+                    rs.getObject("witness_user_id", UUID.class),
+                    StudyInventory.SignedBy.of(rs.getString("performer_signer"),
+                            rs.getObject("performer_signed_at", OffsetDateTime.class)),
+                    StudyInventory.SignedBy.of(rs.getString("witness_signer"),
+                            rs.getObject("witness_signed_at", OffsetDateTime.class))))
             .list();
     }
 }

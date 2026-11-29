@@ -1,6 +1,7 @@
 import { Outlet, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
 import { SessionProvider } from './auth/SessionProvider';
 import { AppLayout } from './layout/AppLayout';
+import { DestructionFormPage } from './pages/DestructionFormPage';
 import { HomePage } from './pages/HomePage';
 import { ListsPage } from './pages/ListsPage';
 import { ProtocolDetailPage } from './pages/ProtocolDetailPage';
@@ -131,6 +132,12 @@ const studyRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { signing?: string } => ({ signing: str(search.signing) }),
 });
 
+const destructionFormRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/studies/$studyId/destruction/$entryId',
+  component: DestructionFormPage,
+});
+
 const pullsRoute = createRoute({ getParentRoute: () => appRoute, path: '/pulls', component: PullsPage });
 
 const schedulingSettingsRoute = createRoute({
@@ -153,6 +160,7 @@ const routeTree = rootRoute.addChildren([
     studiesRoute,
     studyLoginRoute,
     studyRoute,
+    destructionFormRoute,
     pullsRoute,
     schedulingSettingsRoute,
     testMethodsRoute,

@@ -27,7 +27,7 @@ import {
 import { ApiError } from '../api/http';
 import { dictionariesApi, keys } from '../api/masterdata';
 import { studiesApi, studyKeys } from '../api/studies';
-import type { DictionaryValue, Signature, StudyDetails, StudySchedule, StudyTimepoint, StudyUpdateInput } from '../api/types';
+import type { DictionaryValue, Signature, StudyDetails, StudyInventory, StudySchedule, StudyTimepoint, StudyUpdateInput } from '../api/types';
 import { RecordHistory } from '../audit/RecordHistory';
 import { useSession } from '../auth/SessionProvider';
 import { goToReauth } from '../auth/navigation';
@@ -43,7 +43,8 @@ import { PullModal } from '../scheduling/PullModal';
 import type { PullTarget } from '../scheduling/pullCalendar';
 import { PullDatePreviewCard } from '../scheduling/PullDatePreviewCard';
 import { formatDay, ruleText } from '../scheduling/pullDates';
-import { rememberPendingSignature, takePendingSignature } from '../signing/pendingSignature';
+import { rememberPendingSignature, takeAnyPendingSignature } from '../signing/pendingSignature';
+import type { DestroyPayload } from '../scheduling/DestroyModal';
 
 type ReasonAction = 'reject' | 'discard' | 'attest';
 
@@ -127,6 +128,26 @@ export function StudyDetailPage() {
     onSuccess: (n) => applied(n, `${n.study.studyCode} terminated; its remaining pulls are stopped`),
     onError: notifyError,
   });
+  // destruction (URS-INV-006): signed by the person destroying the units, then by the named witness
+  const inventoryChanged = (next: StudyInventory, message: string) => {
+    queryClient.setQueryData(studyKeys.inventory(studyId), next);
+    void queryClient.invalidateQueries({ queryKey: studyKeys.study(studyId) });
+    void queryClient.invalidateQueries({ queryKey: ['audit-history'] });
+    void queryClient.invalidateQueries({ queryKey: ['destructions-awaiting-witness'] });
+    notifySuccess(message);
+  };
+  const destroy = useMutation({
+    mutationFn: ({ expectedVersion, payload }: { expectedVersion: number; payload: DestroyPayload }) =>
+      studiesApi.destroy(studyId, { expectedVersion, ...payload }),
+    onSuccess: (next, { payload }) =>
+      inventoryChanged(next, `${payload.units} units destroyed and signed; the witness signs next`),
+    onError: notifyError,
+  });
+  const witness = useMutation({
+    mutationFn: (entryId: string) => studiesApi.witnessDestruction(entryId),
+    onSuccess: (next) => inventoryChanged(next, 'Destruction witnessed and signed'),
+    onError: notifyError,
+  });
   const signingHandled = useRef(false);
   useEffect(() => {
     if (signingHandled.current || search.signing !== '1') {
@@ -134,8 +155,15 @@ export function StudyDetailPage() {
     }
     signingHandled.current = true;
     void navigate({ to: '/studies/$studyId', params: { studyId }, search: {}, replace: true });
-    const pending = takePendingSignature('STUDY', studyId);
-    if (pending?.action === 'TERMINATE') {
+    const any = takeAnyPendingSignature();
+    if (any?.action === 'WITNESS' && any.recordType === 'INVENTORY_ENTRY' && any.payload?.studyId === studyId) {
+      witness.mutate(any.recordId);
+      return;
+    }
+    const pending = any?.recordType === 'STUDY' && any.recordId === studyId ? any : undefined;
+    if (pending?.action === 'DESTROY' && pending.payload) {
+      destroy.mutate({ expectedVersion: pending.expectedVersion, payload: pending.payload as unknown as DestroyPayload });
+    } else if (pending?.action === 'TERMINATE') {
       terminate.mutate({ expectedVersion: pending.expectedVersion, reason: pending.comment });
     } else if (pending) {
       approve.mutate({ expectedVersion: pending.expectedVersion, note: pending.comment });
@@ -350,7 +378,8 @@ export function StudyDetailPage() {
                 )}
 
             {(approved || s.status === 'TERMINATED') && can('schedule.view') && (
-              <InventoryCard studyId={s.id} canReverse={can('pull.reverse')} />
+              <InventoryCard studyId={s.id} studyCode={s.studyCode} studyVersion={d.version} studyStatus={s.status}
+                             canReverse={can('pull.reverse')} canDestroy={can('inventory.destroy')} />
             )}
 
             <Card withBorder radius="md" className="arq-fade-in">

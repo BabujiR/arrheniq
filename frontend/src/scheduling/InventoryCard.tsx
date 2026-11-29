@@ -1,12 +1,17 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Card, Center, Group, Loader, SimpleGrid, Stack, Table, Text, ThemeIcon, Title, Tooltip } from '@mantine/core';
+import { Link } from '@tanstack/react-router';
+import { Alert, Anchor, Button, Card, Center, Group, Loader, SimpleGrid, Stack, Table, Text, ThemeIcon, Title, Tooltip } from '@mantine/core';
 import { studiesApi, studyKeys } from '../api/studies';
 import type { InventoryEntryType, StudyInventory } from '../api/types';
+import { useSession } from '../auth/SessionProvider';
+import { goToReauth } from '../auth/navigation';
 import { formatInstant } from '../components/format';
 import { notifyError, notifySuccess } from '../components/notify';
 import { ReasonModal } from '../components/ReasonModal';
 import { IconArchive } from '../components/icons';
+import { rememberPendingSignature } from '../signing/pendingSignature';
+import { DestroyModal } from './DestroyModal';
 import { formatDay } from './pullDates';
 
 const TYPE_LABELS: Record<InventoryEntryType, string> = {
@@ -28,8 +33,24 @@ function signed(n: number): string {
  * A study's units (URS-INV-001): what was placed, what came out and what's left, and the ledger behind it. The
  * ledger is never changed: a mistake is undone by a reversal entry that stays next to the original (URS-INV-005).
  */
-export function InventoryCard({ studyId, canReverse }: { studyId: string; canReverse: boolean }) {
+export function InventoryCard({
+  studyId,
+  studyCode,
+  studyVersion,
+  studyStatus,
+  canReverse,
+  canDestroy,
+}: {
+  studyId: string;
+  studyCode: string;
+  studyVersion: number;
+  studyStatus: string;
+  canReverse: boolean;
+  canDestroy: boolean;
+}) {
   const queryClient = useQueryClient();
+  const { me } = useSession();
+  const [destroying, setDestroying] = useState(false);
   const inventory = useQuery({ queryKey: studyKeys.inventory(studyId), queryFn: () => studiesApi.inventory(studyId) });
   const [reversing, setReversing] = useState<Entry | null>(null);
   const reverse = useMutation({
@@ -48,19 +69,45 @@ export function InventoryCard({ studyId, canReverse }: { studyId: string; canRev
   });
   const data = inventory.data;
   const unit = data?.fillUnitCode ? ` ${data.fillUnitCode.toLowerCase()}` : '';
+  const running = studyStatus === 'APPROVED';
+  const maxDestroy = !data ? 0 : running ? Math.max(0, data.balance.remaining - data.balance.stillNeeded) : data.balance.remaining;
+  const destroyHint = !data
+    ? ''
+    : running
+      ? `The study is running: only units no open time point needs can be destroyed (${data.balance.remaining} left, ${data.balance.stillNeeded} still planned).`
+      : `The study is ${studyStatus.toLowerCase()}: all ${data.balance.remaining} units left can be destroyed.`;
+  const signAsWitness = (entryId: string) => {
+    rememberPendingSignature({
+      recordType: 'INVENTORY_ENTRY',
+      recordId: entryId,
+      expectedVersion: 0,
+      comment: '',
+      action: 'WITNESS',
+      payload: { studyId },
+      createdAt: Date.now(),
+    });
+    goToReauth('SIGN', `/studies/${studyId}?signing=1`, { recordType: 'INVENTORY_ENTRY', recordId: entryId, recordVersion: 0 });
+  };
 
   return (
     <Card withBorder radius="md" className="arq-fade-in">
-      <Group gap="xs" wrap="nowrap" mb="sm">
-        <ThemeIcon size={28} radius="md" variant="light" color="grape" style={{ flexShrink: 0 }}>
-          <IconArchive />
-        </ThemeIcon>
-        <div>
-          <Title order={5}>Inventory</Title>
-          <Text size="xs" c="dimmed">
-            Every unit movement is a ledger entry; entries are never changed, a mistake is reversed.
-          </Text>
-        </div>
+      <Group justify="space-between" align="flex-start" wrap="nowrap" mb="sm">
+        <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+          <ThemeIcon size={28} radius="md" variant="light" color="grape" style={{ flexShrink: 0 }}>
+            <IconArchive />
+          </ThemeIcon>
+          <div>
+            <Title order={5}>Inventory</Title>
+            <Text size="xs" c="dimmed">
+              Every unit movement is a ledger entry; entries are never changed, a mistake is reversed.
+            </Text>
+          </div>
+        </Group>
+        {canDestroy && data && data.balance.remaining > 0 && (
+          <Button size="xs" variant="light" color="red" style={{ flexShrink: 0 }} onClick={() => setDestroying(true)}>
+            Record destruction
+          </Button>
+        )}
       </Group>
 
       {!data ? (
@@ -88,7 +135,8 @@ export function InventoryCard({ studyId, canReverse }: { studyId: string; canRev
               </Text>
             </Alert>
           )}
-          <Ledger data={data} onReverse={canReverse ? setReversing : undefined} />
+          <Ledger data={data} studyId={studyId} myUserId={me.userId} onReverse={canReverse ? setReversing : undefined}
+                  onWitness={signAsWitness} />
         </Stack>
       )}
       <ReasonModal
@@ -104,6 +152,8 @@ export function InventoryCard({ studyId, canReverse }: { studyId: string; canRev
         onCancel={() => setReversing(null)}
         onConfirm={(reason) => reversing && reverse.mutate({ entry: reversing, reason })}
       />
+      <DestroyModal opened={destroying} studyId={studyId} studyCode={studyCode} studyVersion={studyVersion}
+                    maxUnits={maxDestroy} hint={destroyHint} onClose={() => setDestroying(false)} />
     </Card>
   );
 }
@@ -139,7 +189,19 @@ function Balances({ data, unit }: { data: StudyInventory; unit: string }) {
 type Entry = StudyInventory['entries'][number];
 const REVERSIBLE: InventoryEntryType[] = ['PULL', 'EXTRA_PULL', 'DESTROY'];
 
-function Ledger({ data, onReverse }: { data: StudyInventory; onReverse?: (e: Entry) => void }) {
+function Ledger({
+  data,
+  studyId,
+  myUserId,
+  onReverse,
+  onWitness,
+}: {
+  data: StudyInventory;
+  studyId: string;
+  myUserId: string;
+  onReverse?: (e: Entry) => void;
+  onWitness: (entryId: string) => void;
+}) {
   return (
     <Table verticalSpacing={4} striped>
       <Table.Thead>
@@ -171,6 +233,12 @@ function Ledger({ data, onReverse }: { data: StudyInventory; onReverse?: (e: Ent
                   reversed
                 </Text>
               )}
+              {e.type === 'DESTROY' && (
+                <Anchor component={Link} size="xs" to="/studies/$studyId/destruction/$entryId"
+                        params={{ studyId, entryId: e.id }}>
+                  Destruction form
+                </Anchor>
+              )}
             </Table.Td>
             <Table.Td>{e.timepointLabel ?? '—'}</Table.Td>
             <Table.Td ta="right">
@@ -180,10 +248,21 @@ function Ledger({ data, onReverse }: { data: StudyInventory; onReverse?: (e: Ent
             </Table.Td>
             <Table.Td>
               <Text size="sm">{e.performedBy}</Text>
-              {e.witness && (
-                <Text size="xs" c="dimmed">
-                  witness {e.witness}
+              {e.performerSignature && (
+                <Text size="xs" c="teal">
+                  signed {formatInstant(e.performerSignature.signedAt)}
                 </Text>
+              )}
+              {e.witness && (
+                <Text size="xs" c={e.witnessSignature ? 'teal' : 'orange'}>
+                  witness {e.witness}
+                  {e.witnessSignature ? `, signed ${formatInstant(e.witnessSignature.signedAt)}` : ', signature outstanding'}
+                </Text>
+              )}
+              {e.type === 'DESTROY' && !e.witnessSignature && !e.reversedBy && e.witnessUserId === myUserId && (
+                <Button size="compact-xs" variant="light" mt={4} onClick={() => onWitness(e.id)}>
+                  Sign as witness
+                </Button>
               )}
             </Table.Td>
             <Table.Td>

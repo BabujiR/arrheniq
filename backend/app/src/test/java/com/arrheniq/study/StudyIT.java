@@ -610,6 +610,53 @@ class StudyIT extends PostgresIntegrationTest {
                 && trail.stream().anyMatch(a -> a.startsWith("REVERSAL") && a.contains("SCHEDULED")), trail.toString());
     }
 
+    /**
+     * URS-INV-006: a destruction names units, method and a witness and is e-signed by the person destroying the
+     * units; a running study can only destroy what no open time point needs; the named witness (and only they)
+     * signs afterwards.
+     */
+    @Test
+    @Requirement("URS-INV-006")
+    void aDestructionIsSignedByTheDestroyerAndThenByTheWitness() throws Exception {
+        String study = approvedStudy(protocolWithUnits(), "CH-02");     // 11 placed, 7 still needed → 4 spare
+        long version = Long.parseLong(first(Pattern.compile("\"version\":(\\d+)"),
+                body(call(manager, get("/api/v1/studies/" + study)))));
+        String witnesses = body(call(manager, get("/api/v1/studies/" + study + "/destruction-witnesses")));
+        assertTrue(witnesses.contains("Quinn Approver") && witnesses.contains("Bo Both")
+                && !witnesses.contains("Sam Manager") && !witnesses.contains("Max Manager"), witnesses);
+
+        SecurityTestSupport.grantSigningReauth(manager.session(), tenant, manager.id(), "STUDY", UUID.fromString(study),
+                version);
+        assertError(destroy(study, version, 5, approver.id()), "TOO_MANY");
+        assertError(destroy(study, version, 2, manager.id()), "NOT_YOURSELF");
+        assertError(destroy(study, version, 2, managerS2.id()), "NOT_ALLOWED");
+        MvcResult destroyed = destroy(study, version, 4, approver.id());
+        assertEquals(200, destroyed.getResponse().getStatus(), body(destroyed));
+        String entry = chunk(body(destroyed), "\"type\":\"DESTROY\"");
+        assertTrue(body(destroyed).contains("\"destroyed\":4") && body(destroyed).contains("\"remaining\":7")
+                && entry.contains("\"method\":\"Incineration\"") && entry.contains("\"witness\":\"Quinn Approver\"")
+                && entry.contains("\"performerSignature\":{\"name\":\"Sam Manager\"")
+                && entry.contains("\"witnessSignature\":null"), entry);
+        String entryId = first(ID, entry);
+
+        assertTrue(body(call(approver, get("/api/v1/destructions/awaiting-my-witness"))).contains(entryId));
+        assertTrue(body(call(manager, get("/api/v1/destructions/awaiting-my-witness"))).equals("[]"));
+        assertEquals(403, send(manager, post("/api/v1/inventory-entries/" + entryId + "/witness"), "{}")
+                .getResponse().getStatus(), "only the named witness signs");
+        SecurityTestSupport.grantSigningReauth(approver.session(), tenant, approver.id(), "INVENTORY_ENTRY",
+                UUID.fromString(entryId), 0);
+        MvcResult witnessed = send(approver, post("/api/v1/inventory-entries/" + entryId + "/witness"), "{}");
+        assertEquals(200, witnessed.getResponse().getStatus(), body(witnessed));
+        assertTrue(chunk(body(witnessed), "\"type\":\"DESTROY\"")
+                .contains("\"witnessSignature\":{\"name\":\"Quinn Approver\""), body(witnessed));
+        assertEquals("[]", body(call(approver, get("/api/v1/destructions/awaiting-my-witness"))));
+        assertEquals(409, send(approver, post("/api/v1/inventory-entries/" + entryId + "/witness"), "{}")
+                .getResponse().getStatus(), "signed once");
+        List<String> trail = auditTrail("STUDY", UUID.fromString(study));
+        assertTrue(trail.stream().anyMatch(a -> a.startsWith("DESTROY") && a.contains("Incineration"))
+                && trail.stream().anyMatch(a -> a.startsWith("WITNESS")), trail.toString());
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private MvcResult terminate(Actor who, String studyId, long version, @Nullable String reason) throws Exception {
@@ -643,6 +690,12 @@ class StudyIT extends PostgresIntegrationTest {
     private MvcResult reverse(Actor who, String entry, @Nullable String reason) throws Exception {
         return send(who, post("/api/v1/inventory-entries/" + entry + "/reverse"),
                 reason == null ? "{}" : "{\"reason\":\"" + reason + "\"}");
+    }
+
+    private MvcResult destroy(String study, long version, int units, UUID witness) throws Exception {
+        return send(manager, post("/api/v1/studies/" + study + "/destroy"), """
+                {"expectedVersion":%d,"units":%d,"method":"Incineration","witnessUserId":"%s",
+                 "comment":"Surplus units"}""".formatted(version, units, witness));
     }
 
     private static void assertError(MvcResult r, String code) throws Exception {

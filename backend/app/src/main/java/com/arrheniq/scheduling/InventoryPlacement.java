@@ -49,7 +49,7 @@ class InventoryPlacement {
         ledger.lock(study.studyId());
         LocalDate placedOn = study.onStabilityDate();
         ledger.append(new InventoryLedger.NewEntry(study.studyId(), null, InventoryEntryType.PLACE, total, placedOn,
-                null, null, null, units.forTesting() + " for testing + " + units.reserve() + " reserve", null));
+                null, null, null, units.forTesting() + " for testing + " + units.reserve() + " reserve", null, null));
         CurrentUser me = CurrentUserHolder.require();
         audit.record(new AuditActor(me.userId(), me.displayName(), AuditActor.Type.USER),
                 new AuditEventDraft("INVENTORY_PLACE", "STUDY", study.studyId(), null, study.studyCode(),

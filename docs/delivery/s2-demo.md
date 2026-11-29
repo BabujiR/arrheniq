@@ -72,7 +72,7 @@ ArrheniQ: the attestation text, who attested and when are shown, and the initial
 overdue (their results are entered later, S3/S4). They don't appear as overdue on the work list.
 
 **6. Approve a study (qapprover, 1 min).** In the private window sign in as `qapprover`. Home lists study P-2613
-under “Waiting for your approval”. Open it, Approve, sign with the password. The schedule is generated in the same
+under “Waiting for your signature”. Open it, Approve, sign with the password. The schedule is generated in the same
 step; back in the `smanager` window, the work list shows its pulls (refresh the page).
 
 **7. Terminate a study (smanager, 1 min).** Open the P-2612 study (the overdue one), Terminate, give a reason and
