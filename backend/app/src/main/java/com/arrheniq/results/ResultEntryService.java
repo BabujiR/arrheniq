@@ -20,10 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -82,16 +80,17 @@ public class ResultEntryService {
                        @Nullable LocalDate testDate, @Nullable String reference, @Nullable String display,
                        String testName, String flags) { }
 
-    private record Spec(ResultFlags.Limits limits, UUID testMethodId, int seq) { }
 
     private final JdbcClient jdbc;
     private final StudyService studies;
     private final AuditService audit;
     private final Access access;
     private final Notifications notifications;
+    private final ResultRules rules;
 
     ResultEntryService(JdbcClient jdbc, StudyService studies, AuditService audit, Access access,
-                       Notifications notifications) {
+                       Notifications notifications, ResultRules rules) {
+        this.rules = rules;
         this.jdbc = jdbc;
         this.studies = studies;
         this.audit = audit;
@@ -168,14 +167,28 @@ public class ResultEntryService {
         boolean editable = tp.status().equals("IN_TESTING") && s.status().equals("APPROVED")
                 && CurrentUserHolder.require().grants().scopeOf("result.enter").includes(s.siteId());
         return new TimepointResults(timepointId, s.id(), s.studyCode(), s.productCode(), s.lotNumber(),
-                s.conditionLabel(), tp.label(), tp.status(), tp.pulledOn(), tp.startedOn(), today(s.siteId()),
-                referenceRequired(s.siteId()), editable, results);
+                s.conditionLabel(), tp.label(), tp.status(), tp.pulledOn(), tp.startedOn(), rules.today(s.siteId()),
+                rules.referenceRequired(s.siteId()), editable, results);
     }
 
     /** Saves a draft: replicates parsed and stored, the reportable value calculated (IN_PROGRESS). */
     @RequirePermission("result.enter")
     @Transactional
     public TimepointResults save(UUID resultId, Draft in) {
+        return saveDraft(resultId, in, null);
+    }
+
+    /**
+     * Saves a draft from an import (S4.4), exactly as {@link #save} does; the audit event's reason names the import.
+     * The importer must also enter results at the result's site.
+     */
+    @RequirePermission("result.import")
+    @Transactional
+    public TimepointResults saveImported(UUID resultId, Draft in, String source) {
+        return saveDraft(resultId, in, source);
+    }
+
+    private TimepointResults saveDraft(UUID resultId, Draft in, @Nullable String source) {
         Row r = lockedEditable(resultId, in.expectedVersion());
         List<@Nullable String> given = in.replicates();
         List<@Nullable String> inputs = given == null ? List.of() : given;
@@ -205,13 +218,13 @@ public class ResultEntryService {
         }
         StudySummary s = studies.get(r.studyId()).study();
         LocalDate testDate = in.testDate();
-        if (testDate != null && testDate.isAfter(today(s.siteId()))) {
+        if (testDate != null && testDate.isAfter(rules.today(s.siteId()))) {
             errors.add(new FieldError("testDate", "IN_THE_FUTURE", "can't be after today at the site"));
         }
         UUID me = CurrentUserHolder.require().userId();
         UUID chosen = in.analystUserId();
         UUID analyst = chosen == null ? me : chosen;
-        if (!analyst.equals(me) && !enters(analyst, s.siteId())) {
+        if (!analyst.equals(me) && rules.cannotEnter(analyst, s.siteId())) {
             errors.add(new FieldError("analystUserId", "NOT_ALLOWED",
                     "the analyst must enter results at this site"));
         }
@@ -225,9 +238,7 @@ public class ResultEntryService {
         Map<Integer, String> before = replicatesOf(resultId);
         ResultFlags.Flags flags = ResultFlags.Flags.NONE;
         if (reportable != null && r.format().equals("NUMERIC")) {
-            Spec spec = spec(resultId);
-            flags = ResultFlags.evaluate(spec.limits(), reportable, ordered,
-                    previous(r.studyId(), spec.testMethodId(), spec.seq(), spec.limits().decimals()));
+            flags = rules.flags(resultId, r.studyId(), reportable, ordered);
         }
         Map<Integer, Boolean> replicateOos = new HashMap<>();
         List<Integer> numbers = values.keySet().stream().sorted().toList();
@@ -310,7 +321,7 @@ public class ResultEntryService {
             .params(json(replicateOos), me, resultId, json(replicateOos))
             .update();
         if (!changes.isEmpty()) {
-            record(s, "RESULT_SAVE", null, changes);
+            record(s, "RESULT_SAVE", source, changes);
         }
         return timepoint(r.timepointId());
     }
@@ -333,7 +344,7 @@ public class ResultEntryService {
         if (r.testDate() == null) {
             errors.add(new FieldError("testDate", "REQUIRED", "the test date"));
         }
-        if (r.reference() == null && referenceRequired(s.siteId())) {
+        if (r.reference() == null && rules.referenceRequired(s.siteId())) {
             errors.add(new FieldError("reference", "REQUIRED", "the reference (notebook, LIMS or CDS id)"));
         }
         if (!errors.isEmpty()) {
@@ -428,54 +439,6 @@ public class ResultEntryService {
     }
 
     // ------------------------------------------------------------------ helpers
-
-    /** The result's limits (OOT variance from the specification, else the test method's defaults). */
-    private Spec spec(UUID resultId) {
-        return jdbc.sql("""
-                SELECT st.lower_limit, st.upper_limit, st.alert_lower, st.alert_upper, st.decimals,
-                       COALESCE(st.variance_lower_pct, m.default_variance_lower_pct) AS variance_lower,
-                       COALESCE(st.variance_upper_pct, m.default_variance_upper_pct) AS variance_upper,
-                       CASE WHEN jsonb_typeof(st.replicate_rule -> 'lower') = 'number'
-                            THEN (st.replicate_rule ->> 'lower')::numeric END AS replicate_lower,
-                       CASE WHEN jsonb_typeof(st.replicate_rule -> 'upper') = 'number'
-                            THEN (st.replicate_rule ->> 'upper')::numeric END AS replicate_upper,
-                       st.test_method_id, t.seq
-                  FROM app.test_result r
-                  JOIN app.study_timepoint t ON t.tenant_id = r.tenant_id AND t.id = r.study_timepoint_id
-                  JOIN app.spec_test st ON st.tenant_id = r.tenant_id AND st.id = r.spec_test_id
-                  JOIN app.test_method m ON m.tenant_id = st.tenant_id AND m.id = st.test_method_id
-                 WHERE r.id = ?
-                """)
-            .param(resultId)
-            .query((rs, _) -> new Spec(new ResultFlags.Limits(rs.getBigDecimal("lower_limit"),
-                    rs.getBigDecimal("upper_limit"), rs.getBigDecimal("alert_lower"), rs.getBigDecimal("alert_upper"),
-                    rs.getBigDecimal("variance_lower"), rs.getBigDecimal("variance_upper"),
-                    rs.getBigDecimal("replicate_lower"), rs.getBigDecimal("replicate_upper"),
-                    rs.getObject("decimals", Integer.class)),
-                    rs.getObject("test_method_id", UUID.class), rs.getInt("seq")))
-            .single();
-    }
-
-    /**
-     * The previous time point's result of the same test for OOT: the latest earlier time point of the study with a
-     * numeric reportable result that wasn't rejected or cancelled, rounded to the specification's decimals.
-     */
-    private @Nullable BigDecimal previous(UUID studyId, UUID testMethodId, int seq, @Nullable Integer decimals) {
-        BigDecimal value = jdbc.sql("""
-                SELECT r.reportable_numeric
-                  FROM app.test_result r
-                  JOIN app.study_timepoint t ON t.tenant_id = r.tenant_id AND t.id = r.study_timepoint_id
-                  JOIN app.spec_test st ON st.tenant_id = r.tenant_id AND st.id = r.spec_test_id
-                 WHERE t.study_id = ? AND st.test_method_id = ? AND t.seq < ? AND t.deleted_at IS NULL
-                   AND r.deleted_at IS NULL AND r.reportable_numeric IS NOT NULL
-                   AND r.status NOT IN ('PLANNED', 'REJECTED', 'CANCELLED', 'NOT_TESTED')
-                 ORDER BY t.seq DESC LIMIT 1
-                """)
-            .params(studyId, testMethodId, seq)
-            .query((rs, _) -> Objects.requireNonNull(rs.getBigDecimal(1)))
-            .optional().orElse(null);
-        return value == null || decimals == null ? value : value.setScale(decimals, RoundingMode.HALF_UP);
-    }
 
     /** Tells the users who manage investigations at the site about a submitted OOS or OOT result. */
     private void notifyFlagged(Row r, StudySummary s) {
@@ -599,41 +562,11 @@ public class ResultEntryService {
         return out;
     }
 
-    private boolean enters(UUID user, UUID siteId) {
-        return jdbc.sql("""
-                SELECT EXISTS (SELECT 1 FROM app.app_user u
-                                 JOIN app.user_site_role r ON r.tenant_id = u.tenant_id AND r.user_id = u.id
-                                                          AND r.deleted_at IS NULL
-                                 JOIN app.role_permission rp ON rp.tenant_id = r.tenant_id
-                                                            AND rp.role_id = r.role_id AND rp.deleted_at IS NULL
-                                                            AND rp.permission = 'result.enter'
-                                WHERE u.id = ? AND u.status <> 'DEACTIVATED' AND u.deleted_at IS NULL
-                                  AND (r.site_id IS NULL OR r.site_id = ?))
-                """)
-            .params(user, siteId).query(Boolean.class).single();
-    }
-
-    private boolean referenceRequired(UUID siteId) {
-        return jdbc.sql("""
-                SELECT value #>> '{}' FROM app.tenant_setting
-                 WHERE setting_key = 'results.reference_required' AND deleted_at IS NULL
-                   AND (site_id IS NULL OR site_id = ?)
-                 ORDER BY site_id NULLS LAST LIMIT 1
-                """)
-            .param(siteId).query(String.class).optional().map("true"::equals).orElse(false);
-    }
-
     private void record(StudySummary s, String action, @Nullable String reason, List<FieldChange> changes) {
         CurrentUser me = CurrentUserHolder.require();
         audit.record(new AuditActor(me.userId(), me.displayName(), AuditActor.Type.USER),
                 new AuditEventDraft(action, "STUDY", s.id(), null, s.studyCode(), s.siteId(), changes, null, reason,
                         null));
-    }
-
-    private LocalDate today(UUID siteId) {
-        String zone = jdbc.sql("SELECT time_zone FROM app.site WHERE id = ?").param(siteId)
-                .query(String.class).single();
-        return LocalDate.now(ZoneId.of(zone));
     }
 
     private static @Nullable String text(@Nullable Object o) {

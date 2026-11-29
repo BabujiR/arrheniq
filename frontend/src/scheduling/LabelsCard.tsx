@@ -27,21 +27,13 @@ import { toFormErrors } from '../components/formErrors';
 import { IconList } from '../components/icons';
 import { notifyError, notifySuccess } from '../components/notify';
 import { formatDay } from './pullDates';
+import { downloadBlob } from '../components/download';
 
 const FORMATS: { value: LabelFormat; label: string }[] = [
   { value: 'PDF_LABELS', label: 'PDF, one label per page (label printer)' },
   { value: 'PDF_SHEET', label: 'PDF on Letter sheets (office printer)' },
   { value: 'ZPL', label: 'ZPL (Zebra printer)' },
 ];
-
-function download(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 /**
  * Sample labels (URS-LBL-002/003/004): pick time points and copies (one label per planned unit by default), a
@@ -81,7 +73,7 @@ export function LabelsCard({ studyId, canReprint }: { studyId: string; canReprin
         ...(reprint ? { reason: reason.trim() } : {}),
       }),
     onSuccess: ({ blob, filename }) => {
-      download(blob, filename);
+      downloadBlob(blob, filename);
       void queryClient.invalidateQueries({ queryKey: studyKeys.labels(studyId) });
       void queryClient.invalidateQueries({ queryKey: ['audit-history'] });
       notifySuccess(`${total} labels ${reprint ? 'reprinted' : 'printed'} (${filename})`);

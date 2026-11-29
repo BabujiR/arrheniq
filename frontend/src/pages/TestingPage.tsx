@@ -132,6 +132,11 @@ export function TestingPage() {
                 { value: 'IN_TESTING', label: 'In testing' },
               ]}
             />
+            {can('result.import') && (
+              <Button variant="default" onClick={() => void navigate({ to: '/import-results' })}>
+                Import results
+              </Button>
+            )}
             {canStart && (
               <Button disabled={selected.length === 0} onClick={() => { setErrors({}); setStarting(true); }}>
                 Start testing{selected.length > 0 ? ` (${selected.length})` : ''}

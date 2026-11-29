@@ -34,6 +34,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -921,6 +922,88 @@ class StudyIT extends PostgresIntegrationTest {
         List<String> trail = auditTrail("STUDY", UUID.fromString(study));
         assertTrue(trail.stream().anyMatch(a -> a.startsWith("RESULT_SAVE") && a.contains("Assay (HPLC).flags"))
                 && trail.stream().anyMatch(a -> a.startsWith("RESULT_INVESTIGATION_LINK")), trail.toString());
+    }
+
+    /**
+     * S4.4: the template lists the open results; an upload is validated row by row into a preview (rejected rows
+     * say why, file problems reject the whole file); applying saves the valid rows as drafts, all or nothing, and a
+     * result changed since the preview stops the import; uploads and applies are audited.
+     */
+    @Test
+    @Requirement("URS-RES-007")
+    void resultsAreImportedFromAFileAfterAPreview() throws Exception {
+        Actor analyst = actor("ana", "Ann Analyst", List.of(role("ANALYST", "S1")));
+        Actor other = actor("ana2", "Al Analyst", List.of(role("ANALYST", "S1")));
+        LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
+        String study = approvedStudy(protocolWithUnits(), "CH-02", today.minusDays(1));
+        String code = first(STUDY_CODE, body(call(manager, get("/api/v1/studies/" + study))));
+        String initial = timepoint(study, "Initial");
+        ok(pull(manager, today, initial, 0, null, null, null));
+        ok(startTesting(analyst, today, initial, 1));
+
+        MvcResult csvTemplate = send(analyst, post("/api/v1/results/import-template"), "{\"format\":\"csv\"}");
+        String template = body(csvTemplate);
+        assertTrue(template.contains("Study,Time point,Test code,Test,Unit,Specification,Replicate 1,Replicate 2,"
+                + "Test date,Reference,Analyst") && template.contains(code + ",Initial,ASSAY,Assay (HPLC)"), template);
+        MvcResult xlsx = send(analyst, post("/api/v1/results/import-template"), "{\"format\":\"xlsx\"}");
+        assertEquals(200, xlsx.getResponse().getStatus());
+        assertEquals('P', (char) xlsx.getResponse().getContentAsByteArray()[0], "a zip (xlsx)");
+        assertEquals(403, send(manager, post("/api/v1/results/import-template"), "{}").getResponse().getStatus());
+
+        String csv = """
+                Study,Time point,Test code,Replicate 1,Replicate 2,Test date,Reference,Analyst
+                %1$s,Initial,ASSAY,98.7,99.1,%2$s,NB-IMP-1,
+                %1$s,Initial,ASSAY,1,2,%2$s,NB-IMP-1,
+                %1$s,3M,ASSAY,1,2,%2$s,,
+                NOPE-1,Initial,ASSAY,1,2,,,
+                %1$s,Initial,XYZ,12,5,,,
+                """.formatted(code, today);
+        String job = body(upload(analyst, "results.csv", csv));
+        assertTrue(job.contains("\"status\":\"VALIDATED\"") && job.contains("\"rowsTotal\":5")
+                && job.contains("\"rowsValid\":1") && job.contains("\"reportable\":\"98.9\""), job);
+        assertTrue(job.contains("the same result as line 2") && job.contains("time point 3M isn't in testing")
+                && job.contains("study NOPE-1 not found") && job.contains("no test XYZ planned"), job);
+        String jobId = first(ID, job);
+        assertEquals(404, call(other, get("/api/v1/results/imports/" + jobId)).getResponse().getStatus(), "mine only");
+        String result = first(ID, body(call(analyst, get("/api/v1/study-timepoints/" + initial + "/results"))));
+        assertTrue(body(call(analyst, get("/api/v1/study-timepoints/" + initial + "/results")))
+                .contains("\"status\":\"PLANNED\""), "nothing saved by the preview");
+
+        String applied = body(send(analyst, post("/api/v1/results/imports/" + jobId + "/apply"), "{\"expectedVersion\":0}"));
+        assertTrue(applied.contains("\"status\":\"APPLIED\"") && applied.contains("\"appliedAt\":\""), applied);
+        String saved = body(call(analyst, get("/api/v1/study-timepoints/" + initial + "/results")));
+        assertTrue(saved.contains("\"status\":\"IN_PROGRESS\"") && saved.contains("\"reportableNumeric\":98.9")
+                && saved.contains("\"reference\":\"NB-IMP-1\""), saved);
+        assertEquals(409, send(analyst, post("/api/v1/results/imports/" + jobId + "/apply"), "{\"expectedVersion\":1}")
+                .getResponse().getStatus(), "applied once");
+
+        // a result changed after the preview: nothing is imported
+        String again = first(ID, body(upload(analyst, "again.csv", """
+                Study,Time point,Test code,Replicate 1,Replicate 2,Test date,Reference
+                %s,Initial,ASSAY,97.0,97.2,%s,NB-IMP-2
+                """.formatted(code, today))));
+        ok(saveResult(analyst, result, 1, "\"98.0\", \"98.2\"", today));
+        assertEquals(409, send(analyst, post("/api/v1/results/imports/" + again + "/apply"), "{\"expectedVersion\":0}")
+                .getResponse().getStatus());
+        assertTrue(body(call(analyst, get("/api/v1/study-timepoints/" + initial + "/results")))
+                .contains("\"reportableNumeric\":98.1"), "the change stays");
+        ok(send(analyst, post("/api/v1/results/imports/" + again + "/cancel"), "{\"expectedVersion\":0}"));
+
+        String pdf = body(upload(analyst, "results.pdf", "%PDF-1.7"));
+        assertTrue(pdf.contains("\"status\":\"REJECTED\"") && pdf.contains("only .csv and .xlsx"), pdf);
+        String noColumn = body(upload(analyst, "x.csv", "Study,Replicate 1\n" + code + ",1\n"));
+        assertTrue(noColumn.contains("REJECTED") && noColumn.contains("“Time point” is missing"), noColumn);
+
+        List<String> trail = auditTrail("IMPORT_JOB", UUID.fromString(jobId));
+        assertTrue(trail.size() == 2 && trail.get(0).startsWith("IMPORT_UPLOAD") && trail.get(1).startsWith("IMPORT_APPLY"),
+                trail.toString());
+        assertTrue(auditTrail("STUDY", UUID.fromString(study)).stream()
+                .anyMatch(a -> a.startsWith("RESULT_SAVE") && a.contains("NB-IMP-1")));
+    }
+
+    private MvcResult upload(Actor who, String fileName, String content) throws Exception {
+        return send(who, post("/api/v1/results/imports"), "{\"fileName\":\"" + fileName + "\",\"content\":\""
+                + Base64.getEncoder().encodeToString(content.getBytes(StandardCharsets.UTF_8)) + "\"}");
     }
 
     // ------------------------------------------------------------------ helpers
