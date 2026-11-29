@@ -5,13 +5,13 @@
  */
 
 export interface PendingSignature {
-  recordType: 'PRODUCT' | 'SPEC_VERSION' | 'PROTOCOL_VERSION' | 'STUDY' | 'INVENTORY_ENTRY';
+  recordType: 'PRODUCT' | 'SPEC_VERSION' | 'PROTOCOL_VERSION' | 'STUDY' | 'INVENTORY_ENTRY' | 'STUDY_TIMEPOINT';
   recordId: string;
   expectedVersion: number;
   /** the signature comment, or the reason when terminating */
   comment: string;
   /** what the signature is for; approving when absent */
-  action?: 'APPROVE' | 'TERMINATE' | 'DESTROY' | 'WITNESS';
+  action?: 'APPROVE' | 'TERMINATE' | 'DESTROY' | 'WITNESS' | 'REVIEW_RESULTS' | 'APPROVE_RESULTS';
   /** what else the action needs after the round trip (e.g. the destruction details, the study of a witnessed entry) */
   payload?: Record<string, unknown>;
   createdAt: number;

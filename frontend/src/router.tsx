@@ -10,6 +10,7 @@ import { PullsPage } from './pages/PullsPage';
 import { TestingPage } from './pages/TestingPage';
 import { FlaggedResultsPage } from './pages/FlaggedResultsPage';
 import { ImportResultsPage } from './pages/ImportResultsPage';
+import { ReviewPage } from './pages/ReviewPage';
 import { ResultsEntryPage } from './pages/ResultsEntryPage';
 import { SchedulingSettingsPage } from './pages/SchedulingSettingsPage';
 import { StudiesPage } from './pages/StudiesPage';
@@ -144,12 +145,15 @@ const destructionFormRoute = createRoute({
 
 const pullsRoute = createRoute({ getParentRoute: () => appRoute, path: '/pulls', component: PullsPage });
 const testingRoute = createRoute({ getParentRoute: () => appRoute, path: '/testing', component: TestingPage });
+const reviewRoute = createRoute({ getParentRoute: () => appRoute, path: '/review', component: ReviewPage });
 const importResultsRoute = createRoute({ getParentRoute: () => appRoute, path: '/import-results', component: ImportResultsPage });
 const flaggedRoute = createRoute({ getParentRoute: () => appRoute, path: '/flagged', component: FlaggedResultsPage });
+/** `?signing=1` marks the return from re-authentication (a review or approval signature). */
 const resultsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/results/$timepointId',
   component: ResultsEntryPage,
+  validateSearch: (search: Record<string, unknown>): { signing?: string } => ({ signing: str(search.signing) }),
 });
 
 const schedulingSettingsRoute = createRoute({
@@ -178,6 +182,7 @@ const routeTree = rootRoute.addChildren([
     resultsRoute,
     flaggedRoute,
     importResultsRoute,
+    reviewRoute,
     schedulingSettingsRoute,
     testMethodsRoute,
     listsRoute,

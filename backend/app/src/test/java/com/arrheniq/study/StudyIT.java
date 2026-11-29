@@ -1006,6 +1006,106 @@ class StudyIT extends PostgresIntegrationTest {
                 + Base64.getEncoder().encodeToString(content.getBytes(StandardCharsets.UTF_8)) + "\"}");
     }
 
+    /**
+     * S4.5: with double approval a submitted result is reviewed (level 1) and approved (final) by e-signatures on
+     * the time point, by people who didn't enter it; approved results are locked and the time point completed;
+     * an approved result is reopened with a reason, corrected, and a reviewer rejects it back to the analyst.
+     */
+    @Test
+    @Requirement({"URS-REV-001", "URS-REV-002", "URS-REV-003", "URS-REV-004", "URS-REV-005"})
+    void resultsAreReviewedApprovedLockedReopenedAndRejected() throws Exception {
+        Actor analyst = actor("ana", "Ann Analyst", List.of(role("ANALYST", "S1"), role("REVIEWER_L1", "S1")));
+        Actor reviewer = actor("rev", "Rita Reviewer", List.of(role("REVIEWER_L1", "S1")));
+        LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
+        String study = approvedStudy(protocolWithUnits(), "CH-02", today.minusDays(1));
+        String initial = timepoint(study, "Initial");
+        String results = "/api/v1/study-timepoints/" + initial + "/results";
+        ok(pull(manager, today, initial, 0, null, null, null));
+        ok(startTesting(analyst, today, initial, 1));
+        String result = first(ID, body(call(analyst, get(results))));
+        ok(saveResult(analyst, result, 0, "\"98.7\", \"99.1\"", today));
+        ok(send(analyst, post("/api/v1/test-results/" + result + "/submit"), "{\"expectedVersion\":1}"));
+
+        assertTrue(body(call(reviewer, get("/api/v1/notifications"))).contains("REVIEW_L1"), "reviewers are told");
+        String queue = body(call(reviewer, get("/api/v1/review")));
+        assertTrue(queue.contains(initial) && queue.contains("\"nextStep\":\"REVIEW\"")
+                && queue.contains("\"awaitingReview\":1"), queue);
+        assertEquals("[]", body(call(managerS2, get("/api/v1/review"))), "other site");
+        String view = body(call(reviewer, get(results)));
+        assertTrue(view.contains("\"approvalLevel\":\"DOUBLE\"") && view.contains("\"canReview\":true")
+                && view.contains("\"stage\":\"AWAITING_REVIEW\""), view);
+
+        // the analyst may review, but not what she entered (segregation of duties)
+        assertEquals(403, sign(analyst, "review", initial, version(view), result, 2).getResponse().getStatus());
+        assertEquals(403, sign(reviewer, "approve-results", initial, version(view), result, 2).getResponse().getStatus(),
+                "level 1 reviewers don't approve");
+        assertEquals(409, sign(reviewer, "review", initial, version(view), result, 1).getResponse().getStatus(),
+                "the result changed");
+        String reviewed = body(sign(reviewer, "review", initial, version(view), result, 2));
+        assertTrue(reviewed.contains("\"status\":\"L1_APPROVED\"") && reviewed.contains("\"l1By\":\"Rita Reviewer\"")
+                && reviewed.contains("\"stage\":\"AWAITING_APPROVAL\""), reviewed);
+        assertTrue(body(call(approver, get("/api/v1/notifications"))).contains("REVIEW_FINAL"), "approvers are told");
+        assertTrue(body(call(approver, get("/api/v1/review"))).contains("\"nextStep\":\"APPROVE\""));
+
+        String approved = body(sign(approver, "approve-results", initial, version(reviewed), result, 3));
+        assertTrue(approved.contains("\"status\":\"APPROVED\"") && approved.contains("\"stage\":\"APPROVED\"")
+                && approved.contains("\"approvedBy\":\"Quinn Approver\"") && approved.contains("\"status\":\"COMPLETED\"")
+                && approved.contains("\"testingCompletedOn\":\"" + today + "\""), approved);
+        assertEquals(409, saveResult(analyst, result, 4, "\"1\", \"2\"", today).getResponse().getStatus(), "locked");
+        SQLException locked = assertThrows(SQLException.class, () -> ownerSql(
+                "UPDATE app.test_result SET reference = 'changed' WHERE id = '" + result + "'"));
+        assertTrue(locked.getMessage().contains("ARQ-RES-001"), locked.getMessage());
+        assertEquals("[]", body(call(approver, get("/api/v1/review"))), "nothing left to approve");
+
+        // reopened with a reason, corrected and submitted again; a reviewer sends it back
+        String reopen = "/api/v1/test-results/" + result + "/reopen";
+        assertEquals(403, send(reviewer, post(reopen), "{\"expectedVersion\":4,\"reason\":\"Typo\"}")
+                .getResponse().getStatus());
+        assertError(send(approver, post(reopen), "{\"expectedVersion\":4}"), "REQUIRED");
+        String reopened = body(send(approver, post(reopen),
+                "{\"expectedVersion\":4,\"reason\":\"Replicate 2 transcribed wrongly (NB-12/34 p. 7)\"}"));
+        assertTrue(reopened.contains("\"status\":\"IN_PROGRESS\"") && reopened.contains("\"status\":\"IN_TESTING\"")
+                && reopened.contains("\"reopenCount\":1") && reopened.contains("REOPENED"), reopened);
+        assertTrue(body(call(analyst, get("/api/v1/notifications"))).contains("RESULT_REOPENED"));
+        ok(saveResult(analyst, result, 5, "\"98.7\", \"98.9\"", today));
+        ok(send(analyst, post("/api/v1/test-results/" + result + "/submit"), "{\"expectedVersion\":6}"));
+        String reject = "/api/v1/study-timepoints/" + initial + "/reject-results";
+        String selection = "\"results\":[{\"resultId\":\"" + result + "\",\"expectedVersion\":7}]";
+        assertError(send(reviewer, post(reject), "{" + selection + "}"), "REQUIRED");
+        assertEquals(403, send(manager, post(reject), "{" + selection + ",\"reason\":\"Not mine\"}")
+                .getResponse().getStatus(), "managers don't review");
+        String rejected = body(send(reviewer, post(reject),
+                "{" + selection + ",\"reason\":\"Attach the chromatogram for replicate 2\"}"));
+        assertTrue(rejected.contains("\"status\":\"REJECTED\"")
+                && rejected.contains("\"rejectedReason\":\"Attach the chromatogram for replicate 2\""), rejected);
+        assertTrue(body(call(analyst, get("/api/v1/notifications"))).contains("RESULT_REJECTED"));
+        String again = body(saveResult(analyst, result, 8, "\"98.7\", \"98.9\"", today));
+        assertTrue(again.contains("\"status\":\"IN_PROGRESS\"") && again.contains("REJECTED_BEFORE")
+                && again.contains("EDITED"), again);
+
+        List<String> trail = auditTrail("STUDY", UUID.fromString(study));
+        for (String action : List.of("RESULT_REVIEW", "RESULT_APPROVE", "RESULT_REOPEN", "RESULT_REJECT")) {
+            assertTrue(trail.stream().anyMatch(a -> a.startsWith(action)), action + " in " + trail);
+        }
+        List<String> signed = auditTrail("STUDY_TIMEPOINT", UUID.fromString(initial));
+        assertEquals(2, signed.stream().filter(a -> a.startsWith("SIGN")).count(), signed.toString());
+    }
+
+    private static long version(String timepointResults) {
+        Matcher m = Pattern.compile("\"timepointVersion\":(\\d+)").matcher(timepointResults);
+        assertTrue(m.find(), timepointResults);
+        return Long.parseLong(m.group(1));
+    }
+
+    /** Reviews or approves one result with a signature on the time point at its version. */
+    private MvcResult sign(Actor who, String step, String timepoint, long tpVersion, String result, long version)
+            throws Exception {
+        SecurityTestSupport.grantSigningReauth(who.session(), tenant, who.id(), "STUDY_TIMEPOINT",
+                UUID.fromString(timepoint), tpVersion);
+        return send(who, post("/api/v1/study-timepoints/" + timepoint + "/" + step), "{\"expectedVersion\":" + tpVersion
+                + ",\"results\":[{\"resultId\":\"" + result + "\",\"expectedVersion\":" + version + "}]}");
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private MvcResult terminate(Actor who, String studyId, long version, @Nullable String reason) throws Exception {

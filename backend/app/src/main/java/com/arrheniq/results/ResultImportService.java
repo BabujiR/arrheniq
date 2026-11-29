@@ -100,7 +100,7 @@ public class ResultImportService {
 
     /**
      * The template: one row per open result (planned or draft) of the user's time points in testing, drafts filled
-     * in; {@code studyId} narrows it to one study. {@code format}: csv or xlsx.
+     * in; rejected results come back as open; {@code studyId} narrows it to one study. {@code format}: csv or xlsx.
      */
     @RequirePermission("result.import")
     @Transactional(readOnly = true)
@@ -133,7 +133,7 @@ public class ResultImportService {
                   JOIN app.spec_test st ON st.tenant_id = r.tenant_id AND st.id = r.spec_test_id
                   JOIN app.test_method m ON m.tenant_id = st.tenant_id AND m.id = st.test_method_id
                   LEFT JOIN app.app_user u ON u.tenant_id = r.tenant_id AND u.id = r.analyst_user_id
-                 WHERE r.deleted_at IS NULL AND r.required AND r.status IN ('PLANNED', 'IN_PROGRESS')
+                 WHERE r.deleted_at IS NULL AND r.required AND r.status IN ('PLANNED', 'IN_PROGRESS', 'REJECTED')
                    AND t.deleted_at IS NULL AND t.status = 'IN_TESTING'
                    AND s.deleted_at IS NULL AND s.status = 'APPROVED'
                 """ + filter + " ORDER BY s.study_code, t.seq, st.sort_order, st.display_name LIMIT "
@@ -168,8 +168,13 @@ public class ResultImportService {
         headers.addAll(List.of(TEST_DATE, REFERENCE, ANALYST));
         List<List<String>> rows = new ArrayList<>();
         for (Open o : open) {
-            List<String> row = new ArrayList<>(List.of(o.study(), o.label(), o.code(), o.name(),
-                    Objects.requireNonNullElse(o.unit(), ""), spec(o.lower(), o.upper(), o.text())));
+            List<String> row = new ArrayList<>();
+            row.add(o.study());
+            row.add(o.label());
+            row.add(o.code());
+            row.add(o.name());
+            row.add(Objects.requireNonNullElse(o.unit(), ""));
+            row.add(spec(o.lower(), o.upper(), o.text()));
             Map<Integer, String> draft = drafts.getOrDefault(o.id(), Map.of());
             for (int i = 1; i <= width; i++) {
                 row.add(i > o.replicates() ? "n/a" : draft.getOrDefault(i, ""));
@@ -321,7 +326,7 @@ public class ResultImportService {
             if (t != null) {
                 if (!t.timepointStatus().equals("IN_TESTING") || !t.studyStatus().equals("APPROVED")) {
                     errors.add("time point " + tp + " isn't in testing");
-                } else if (!List.of("PLANNED", "IN_PROGRESS").contains(t.status())) {
+                } else if (!List.of("PLANNED", "IN_PROGRESS", "REJECTED").contains(t.status())) {
                     errors.add("the result is " + t.status().toLowerCase(Locale.ROOT).replace('_', ' ')
                             + " and can't be changed by an import");
                 }

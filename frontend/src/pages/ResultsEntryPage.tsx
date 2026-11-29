@@ -16,6 +16,7 @@ import { PageHeader } from '../components/PageHeader';
 import { ReasonModal } from '../components/ReasonModal';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatDay } from '../scheduling/pullDates';
+import { ReviewBar, ReviewLine } from './ResultReview';
 
 function limits(r: TestResult): string {
   if (r.format === 'TEXT') {
@@ -73,6 +74,7 @@ export function ResultsEntryPage() {
   const navigate = useNavigate();
   const data = useQuery({ queryKey: resultKeys.timepoint(timepointId), queryFn: () => resultsApi.timepoint(timepointId) });
   const d = data.data;
+  const [selected, setSelected] = useState<string[]>([]);
 
   if (data.isPending) {
     return (
@@ -84,7 +86,7 @@ export function ResultsEntryPage() {
   if (!d) {
     return <Alert color="red" title="Not available">{data.error?.message}</Alert>;
   }
-  const submitted = d.results.filter((r) => !['PLANNED', 'IN_PROGRESS'].includes(r.status)).length;
+  const submitted = d.results.filter((r) => !['PLANNED', 'IN_PROGRESS', 'REJECTED'].includes(r.status)).length;
 
   return (
     <Stack>
@@ -109,26 +111,40 @@ export function ResultsEntryPage() {
           </Group>
         }
       />
-      {!d.editable && (
+      {!d.editable && !d.canReview && !d.canApprove && (
         <Alert color="gray" variant="light" py={8}>
           {d.status === 'PULLED'
             ? 'Testing hasn’t started for this time point: start it on the Testing page.'
-            : 'Read only: results are entered for time points in testing, by users who enter results at the site.'}
+            : d.status === 'COMPLETED'
+              ? 'All results are approved and locked; this time point is complete.'
+              : 'Read only: results are entered for time points in testing, by users who enter results at the site.'}
         </Alert>
       )}
+      <ReviewBar d={d} selected={selected} setSelected={setSelected} />
       {d.results.length === 0 && <Text c="dimmed">No tests are planned for this time point.</Text>}
       {d.results.map((r) => (
-        <ResultCard key={r.id} timepoint={d} result={r} />
+        <ResultCard
+          key={r.id}
+          timepoint={d}
+          result={r}
+          selected={selected.includes(r.id)}
+          toggle={() => setSelected(selected.includes(r.id) ? selected.filter((x) => x !== r.id) : [...selected, r.id])}
+        />
       ))}
     </Stack>
   );
 }
 
-function ResultCard({ timepoint, result: r }: { timepoint: TimepointResults; result: TestResult }) {
+function ResultCard({ timepoint, result: r, selected, toggle }: {
+  timepoint: TimepointResults;
+  result: TestResult;
+  selected: boolean;
+  toggle: () => void;
+}) {
   const queryClient = useQueryClient();
   const { can } = useSession();
   const [linking, setLinking] = useState(false);
-  const editable = timepoint.editable && (r.status === 'PLANNED' || r.status === 'IN_PROGRESS');
+  const editable = timepoint.editable && ['PLANNED', 'IN_PROGRESS', 'REJECTED'].includes(r.status);
   const [values, setValues] = useState<string[]>([]);
   const [testDate, setTestDate] = useState('');
   const [reference, setReference] = useState('');
@@ -145,6 +161,7 @@ function ResultCard({ timepoint, result: r }: { timepoint: TimepointResults; res
   const done = (next: TimepointResults, message?: string) => {
     queryClient.setQueryData(resultKeys.timepoint(timepoint.timepointId), next);
     void queryClient.invalidateQueries({ queryKey: testingKeys.worklist });
+    void queryClient.invalidateQueries({ queryKey: resultKeys.review });
     void queryClient.invalidateQueries({ queryKey: studyKeys.all });
     void queryClient.invalidateQueries({ queryKey: ['audit-history'] });
     if (message) {
@@ -191,7 +208,8 @@ function ResultCard({ timepoint, result: r }: { timepoint: TimepointResults; res
   });
 
   return (
-    <Card withBorder radius="md">
+    <Card withBorder radius="md" style={selected ? { borderColor: 'var(--mantine-primary-color-filled)' } : undefined}>
+      <ReviewLine d={timepoint} r={r} selected={selected} toggle={toggle} />
       <Group justify="space-between" align="flex-start" mb="xs" wrap="nowrap">
         <div>
           <Text fw={600}>{r.testName}</Text>

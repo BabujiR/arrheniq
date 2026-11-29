@@ -5,7 +5,16 @@ import { notificationKeys, notificationsApi, type Inbox, type NotificationItem }
 import { formatInstant } from '../components/format';
 import { IconBell } from '../components/icons';
 
-const COLORS: Record<string, string> = { PULL_DUE: 'yellow', PULL_OVERDUE: 'red', RESULT_OOS: 'red', RESULT_OOT: 'grape' };
+const COLORS: Record<string, string> = {
+  PULL_DUE: 'yellow',
+  PULL_OVERDUE: 'red',
+  RESULT_OOS: 'red',
+  RESULT_OOT: 'grape',
+  RESULT_REJECTED: 'red',
+  RESULT_REOPENED: 'orange',
+  REVIEW_L1: 'yellow',
+  REVIEW_FINAL: 'lime',
+};
 const KIND: Record<string, string> = {
   PULL_DUE: 'due',
   PULL_OVERDUE: 'overdue',
@@ -13,6 +22,10 @@ const KIND: Record<string, string> = {
   TESTING_NOT_COMPLETED: 'testing',
   RESULT_OOS: 'OOS',
   RESULT_OOT: 'OOT',
+  RESULT_REJECTED: 'rejected',
+  RESULT_REOPENED: 'reopened',
+  REVIEW_L1: 'review',
+  REVIEW_FINAL: 'approve',
 };
 
 /**

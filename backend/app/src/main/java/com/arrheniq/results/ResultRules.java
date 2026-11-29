@@ -1,5 +1,7 @@
 package com.arrheniq.results;
 
+import com.arrheniq.kernel.esign.ApprovalLevel;
+import com.arrheniq.kernel.esign.ApprovalPolicy;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -7,6 +9,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
@@ -24,9 +27,46 @@ class ResultRules {
     record Spec(ResultFlags.Limits limits, UUID testMethodId, int seq) { }
 
     private final JdbcClient jdbc;
+    private final ApprovalPolicy approvals;
 
-    ResultRules(JdbcClient jdbc) {
+    ResultRules(JdbcClient jdbc, ApprovalPolicy approvals) {
         this.jdbc = jdbc;
+        this.approvals = approvals;
+    }
+
+    /**
+     * How results are approved at the site (tenant setting {@code approval.results}): DOUBLE (level-1 review,
+     * then final approval) or SINGLE. Results always need an approval signature, so NONE counts as SINGLE.
+     */
+    ApprovalLevel approvalLevel(UUID siteId) {
+        ApprovalLevel level = approvals.levelFor("results", siteId);
+        return level == ApprovalLevel.NONE ? ApprovalLevel.SINGLE : level;
+    }
+
+    /** Where a result stands in review (see {@link ResultEntryService.Review}). */
+    static String stage(String status, @Nullable OffsetDateTime l1At, @Nullable OffsetDateTime approvedAt,
+                        ApprovalLevel level) {
+        if (approvedAt != null) {
+            return "APPROVED";
+        }
+        return switch (status) {
+            case "SUBMITTED", "NOT_TESTED" -> level == ApprovalLevel.DOUBLE && l1At == null
+                    ? "AWAITING_REVIEW" : "AWAITING_APPROVAL";
+            case "L1_APPROVED" -> "AWAITING_APPROVAL";
+            case "REJECTED" -> "REJECTED";
+            default -> "ENTRY";
+        };
+    }
+
+    /** True when the segregation of duties between entering and reviewing results is on at the site. */
+    boolean segregationOfDuties(UUID siteId) {
+        return jdbc.sql("""
+                SELECT value #>> '{}' FROM app.tenant_setting
+                 WHERE setting_key = 'results.segregation_of_duties' AND deleted_at IS NULL
+                   AND (site_id IS NULL OR site_id = ?)
+                 ORDER BY site_id NULLS LAST LIMIT 1
+                """)
+            .param(siteId).query(String.class).optional().map(v -> !v.equals("false")).orElse(true);
     }
 
     /** Evaluates the flags of a numeric result as it would be saved. */
@@ -113,5 +153,23 @@ class ResultRules {
         String zone = jdbc.sql("SELECT time_zone FROM app.site WHERE id = ?").param(siteId)
                 .query(String.class).single();
         return LocalDate.now(ZoneId.of(zone));
+    }
+
+    /** The active users holding the permission at the site today. */
+    List<UUID> holders(String permission, UUID siteId) {
+        return jdbc.sql("""
+                SELECT DISTINCT u.id
+                  FROM app.app_user u
+                  JOIN app.user_site_role ur ON ur.tenant_id = u.tenant_id AND ur.user_id = u.id
+                                            AND ur.deleted_at IS NULL
+                  JOIN app.role_permission rp ON rp.tenant_id = ur.tenant_id AND rp.role_id = ur.role_id
+                                             AND rp.deleted_at IS NULL AND rp.permission = ?
+                 WHERE u.deleted_at IS NULL AND u.status <> 'DEACTIVATED'
+                   AND (ur.site_id IS NULL OR ur.site_id = ?)
+                   AND ur.valid_from <= current_date AND (ur.valid_to IS NULL OR ur.valid_to >= current_date)
+                """)
+            .params(permission, siteId)
+            .query((rs, _) -> Objects.requireNonNull(rs.getObject(1, UUID.class)))
+            .list();
     }
 }

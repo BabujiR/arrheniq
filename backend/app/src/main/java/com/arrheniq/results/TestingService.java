@@ -91,7 +91,8 @@ public class TestingService {
                            AND r.deleted_at IS NULL) AS planned,
                        (SELECT count(*) FROM app.test_result r
                          WHERE r.tenant_id = t.tenant_id AND r.study_timepoint_id = t.id AND r.required
-                           AND r.deleted_at IS NULL AND r.status NOT IN ('PLANNED', 'IN_PROGRESS')) AS entered
+                           AND r.deleted_at IS NULL
+                           AND r.status NOT IN ('PLANNED', 'IN_PROGRESS', 'REJECTED')) AS entered
                   FROM app.study_timepoint t
                   JOIN app.study s ON s.tenant_id = t.tenant_id AND s.id = t.study_id
                   JOIN app.site st ON st.tenant_id = s.tenant_id AND st.id = s.site_id

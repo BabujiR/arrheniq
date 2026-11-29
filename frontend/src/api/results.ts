@@ -48,6 +48,25 @@ export interface TestResult {
   ootChangePct: number | null;
   /** the OOS / OOT investigation the result is linked to (URS-OOT-004) */
   investigationRef: string | null;
+  review: Review;
+}
+
+export type ReviewStage = 'ENTRY' | 'AWAITING_REVIEW' | 'AWAITING_APPROVAL' | 'APPROVED' | 'REJECTED';
+
+/** Where a result stands in review, and what the reviewer should look at (URS-REV-002). */
+export interface Review {
+  stage: ReviewStage;
+  l1By: string | null;
+  l1At: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  rejectedBy: string | null;
+  rejectedAt: string | null;
+  rejectedReason: string | null;
+  reopenCount: number;
+  reopenReason: string | null;
+  /** OOS, OOT, ALERT, MIXED, NOT_TESTED, EDITED, REJECTED_BEFORE, REOPENED */
+  exceptions: string[];
 }
 
 export type Flag = 'OOS' | 'ALERT' | 'OOT';
@@ -81,6 +100,8 @@ export interface FlaggedResult {
 
 export interface TimepointResults {
   timepointId: string;
+  /** what a review signature signs */
+  timepointVersion: number;
   studyId: string;
   studyCode: string;
   productCode: string;
@@ -90,14 +111,47 @@ export interface TimepointResults {
   status: string;
   pulledOn: string | null;
   testingStartedOn: string | null;
+  testingCompletedOn: string | null;
   siteToday: string;
   referenceRequired: boolean;
   /** in testing, and the user may enter results at the site */
   editable: boolean;
+  approvalLevel: 'SINGLE' | 'DOUBLE';
+  /** PULLED_EARLY, PULLED_LATE, BACK_ENTRY, TESTING_LATE */
+  exceptions: string[];
+  /** the user may review (level 1), approve (final) or reopen approved results here */
+  canReview: boolean;
+  canApprove: boolean;
+  canReopen: boolean;
   results: TestResult[];
 }
 
+/** A time point waiting for the user's review or approval. */
+export interface ReviewItem {
+  timepointId: string;
+  studyId: string;
+  studyCode: string;
+  siteCode: string;
+  productCode: string;
+  lotNumber: string;
+  conditionLabel: string;
+  label: string;
+  nextStep: 'REVIEW' | 'APPROVE';
+  awaitingReview: number;
+  awaitingApproval: number;
+  oos: number;
+  oot: number;
+  alert: number;
+  waitingSince: string | null;
+}
+
+export interface Selected {
+  resultId: string;
+  expectedVersion: number;
+}
+
 export const resultKeys = {
+  review: ['review-queue'] as const,
   timepoint: (id: string) => ['timepoint-results', id] as const,
   flagged: (flag: Flag | 'ALL') => ['flagged-results', flag] as const,
 };
@@ -112,6 +166,15 @@ export const resultsApi = {
     api<TimepointResults>('POST', `/api/v1/test-results/${id}/not-tested`, { expectedVersion, reason }),
   flagged: (flag: Flag | 'ALL') =>
     api<FlaggedResult[]>('GET', `/api/v1/results/flagged${flag === 'ALL' ? '' : `?flag=${flag}`}`),
+  reviewQueue: () => api<ReviewItem[]>('GET', '/api/v1/review'),
+  review: (timepointId: string, expectedVersion: number, results: Selected[], comment?: string) =>
+    api<TimepointResults>('POST', `/api/v1/study-timepoints/${timepointId}/review`, { expectedVersion, results, comment }),
+  approve: (timepointId: string, expectedVersion: number, results: Selected[], comment?: string) =>
+    api<TimepointResults>('POST', `/api/v1/study-timepoints/${timepointId}/approve-results`, { expectedVersion, results, comment }),
+  reject: (timepointId: string, results: Selected[], reason: string) =>
+    api<TimepointResults>('POST', `/api/v1/study-timepoints/${timepointId}/reject-results`, { results, reason }),
+  reopen: (resultId: string, expectedVersion: number, reason: string) =>
+    api<TimepointResults>('POST', `/api/v1/test-results/${resultId}/reopen`, { expectedVersion, reason }),
   linkInvestigation: (id: string, expectedVersion: number, reference: string, reason?: string) =>
     api<TimepointResults>('POST', `/api/v1/test-results/${id}/investigation`, { expectedVersion, reference, reason }),
 };

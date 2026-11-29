@@ -67,6 +67,8 @@ class LocalDevData implements ApplicationRunner {
                 List.of(new RoleAssignment("APPROVER_QA", "NJ"))));
         inviteIfMissing(TENANT_A, new Invitation("aanalyst", "aanalyst@tenant-a.local", "Ana Analyst",
                 List.of(new RoleAssignment("ANALYST", "NJ"))));
+        inviteIfMissing(TENANT_A, new Invitation("rreviewer", "rreviewer@tenant-a.local", "Rita Reviewer",
+                List.of(new RoleAssignment("REVIEWER_L1", "NJ"))));
         inviteIfMissing(TENANT_B, new Invitation("bmanager", "bmanager@tenant-b.local", "Blake Manager",
                 List.of(new RoleAssignment("STABILITY_MANAGER", "NC"))));
     }

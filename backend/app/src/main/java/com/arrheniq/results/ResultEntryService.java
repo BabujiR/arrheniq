@@ -6,6 +6,7 @@ import com.arrheniq.kernel.audit.AuditActor;
 import com.arrheniq.kernel.audit.AuditEventDraft;
 import com.arrheniq.kernel.audit.AuditService;
 import com.arrheniq.kernel.audit.FieldChange;
+import com.arrheniq.kernel.esign.ApprovalLevel;
 import com.arrheniq.kernel.security.Access;
 import com.arrheniq.kernel.security.CurrentUser;
 import com.arrheniq.kernel.security.CurrentUserHolder;
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -62,14 +64,35 @@ public class ResultEntryService {
                              @Nullable String reference, @Nullable String notTestedReason,
                              @Nullable OffsetDateTime submittedAt, boolean oos, boolean alert, boolean oot,
                              @Nullable String flagReason, @Nullable BigDecimal ootPrevious,
-                             @Nullable BigDecimal ootChangePct, @Nullable String investigationRef) { }
+                             @Nullable BigDecimal ootChangePct, @Nullable String investigationRef,
+                             Review review) { }
 
-    /** A time point's results. {@code editable}: in testing and the user may enter results at the site. */
-    public record TimepointResults(UUID timepointId, UUID studyId, String studyCode, String productCode,
-                                   String lotNumber, String conditionLabel, String label, String status,
-                                   @Nullable LocalDate pulledOn, @Nullable LocalDate testingStartedOn,
-                                   LocalDate siteToday, boolean referenceRequired, boolean editable,
-                                   List<TestResult> results) { }
+    /**
+     * Where a result stands in review (S4.5). {@code stage}: ENTRY, AWAITING_REVIEW (level 1), AWAITING_APPROVAL
+     * (final), APPROVED (locked) or REJECTED. {@code exceptions}: what the reviewer should look at (URS-REV-002):
+     * OOS, OOT, ALERT, MIXED, NOT_TESTED, EDITED (a replicate changed after it was first entered),
+     * REJECTED_BEFORE, REOPENED.
+     */
+    public record Review(String stage, @Nullable String l1By, @Nullable OffsetDateTime l1At,
+                         @Nullable String approvedBy, @Nullable OffsetDateTime approvedAt,
+                         @Nullable String rejectedBy, @Nullable OffsetDateTime rejectedAt,
+                         @Nullable String rejectedReason, int reopenCount, @Nullable String reopenReason,
+                         List<String> exceptions) { }
+
+    /**
+     * A time point's results. {@code editable}: in testing and the user may enter results at the site.
+     * {@code timepointVersion}: what review signatures sign. {@code approvalLevel}: SINGLE or DOUBLE.
+     * {@code exceptions}: time point exceptions for the reviewer: PULLED_EARLY, PULLED_LATE, BACK_ENTRY,
+     * TESTING_LATE. {@code canReview} / {@code canApprove} / {@code canReopen}: the user's review permissions at
+     * the site (level 1, final, edit approved).
+     */
+    public record TimepointResults(UUID timepointId, long timepointVersion, UUID studyId, String studyCode,
+                                   String productCode, String lotNumber, String conditionLabel, String label,
+                                   String status, @Nullable LocalDate pulledOn, @Nullable LocalDate testingStartedOn,
+                                   @Nullable LocalDate testingCompletedOn, LocalDate siteToday,
+                                   boolean referenceRequired, boolean editable, String approvalLevel,
+                                   List<String> exceptions, boolean canReview, boolean canApprove,
+                                   boolean canReopen, List<TestResult> results) { }
 
     /** A draft: replicate inputs as typed (blank = empty), analyst (default me), test date and reference. */
     public record Draft(@Nullable Long expectedVersion, @Nullable List<@Nullable String> replicates,
@@ -87,10 +110,12 @@ public class ResultEntryService {
     private final Access access;
     private final Notifications notifications;
     private final ResultRules rules;
+    private final ReviewNotices reviewNotices;
 
     ResultEntryService(JdbcClient jdbc, StudyService studies, AuditService audit, Access access,
-                       Notifications notifications, ResultRules rules) {
+                       Notifications notifications, ResultRules rules, ReviewNotices reviewNotices) {
         this.rules = rules;
+        this.reviewNotices = reviewNotices;
         this.jdbc = jdbc;
         this.studies = studies;
         this.audit = audit;
@@ -101,20 +126,32 @@ public class ResultEntryService {
     @RequirePermission("result.view")
     @Transactional(readOnly = true)
     public TimepointResults timepoint(UUID timepointId) {
-        record Tp(UUID studyId, String label, String status, @Nullable LocalDate pulledOn,
-                  @Nullable LocalDate startedOn) { }
+        record Tp(UUID studyId, long version, String label, String status, @Nullable LocalDate pulledOn,
+                  @Nullable LocalDate startedOn, @Nullable LocalDate completedOn, @Nullable String outOfWindow,
+                  boolean backEntry, int testingDays) { }
         Tp tp = jdbc.sql("""
-                SELECT study_id, COALESCE(label, '') AS label, status, pulled_on, testing_started_on
-                  FROM app.study_timepoint WHERE id = ? AND deleted_at IS NULL
+                SELECT t.study_id, t.version, COALESCE(t.label, '') AS label, t.status, t.pulled_on,
+                       t.testing_started_on, t.testing_completed_on, t.pulled_out_of_window,
+                       t.back_entered OR s.back_entry AS back_entry,
+                       COALESCE((SELECT CAST(ts.value #>> '{}' AS int) FROM app.tenant_setting ts
+                                  WHERE ts.setting_key = 'notify.days_after_pull_not_started'
+                                    AND ts.deleted_at IS NULL AND (ts.site_id IS NULL OR ts.site_id = s.site_id)
+                                  ORDER BY ts.site_id NULLS LAST LIMIT 1), 3) AS testing_days
+                  FROM app.study_timepoint t
+                  JOIN app.study s ON s.tenant_id = t.tenant_id AND s.id = t.study_id
+                 WHERE t.id = ? AND t.deleted_at IS NULL
                 """)
             .param(timepointId)
-            .query((rs, _) -> new Tp(rs.getObject("study_id", UUID.class), rs.getString("label"),
-                    rs.getString("status"), rs.getObject("pulled_on", LocalDate.class),
-                    rs.getObject("testing_started_on", LocalDate.class)))
+            .query((rs, _) -> new Tp(rs.getObject("study_id", UUID.class), rs.getLong("version"),
+                    rs.getString("label"), rs.getString("status"), rs.getObject("pulled_on", LocalDate.class),
+                    rs.getObject("testing_started_on", LocalDate.class),
+                    rs.getObject("testing_completed_on", LocalDate.class), rs.getString("pulled_out_of_window"),
+                    rs.getBoolean("back_entry"), rs.getInt("testing_days")))
             .optional()
             .orElseThrow(() -> ApiException.notFound("Time point"));
         StudySummary s = studies.get(tp.studyId()).study();         // 404 when not visible
         access.requireAt("result.view", s.siteId());
+        ApprovalLevel level = rules.approvalLevel(s.siteId());
         Map<UUID, List<Replicate>> replicates = new HashMap<>();
         jdbc.sql("""
                 SELECT r.test_result_id, r.replicate_no, r.raw_input, r.numeric_value, r.qualifier, r.text_value,
@@ -138,16 +175,51 @@ public class ResultEntryService {
                        st.alert_upper, r.status, r.reportable_display, r.reportable_numeric, r.mixed,
                        r.analyst_user_id, COALESCE(u.display_name, u.username) AS analyst_name, r.test_date,
                        r.reference, r.not_tested_reason, r.submitted_at, r.oos, r.alert, r.oot, r.flag_reason,
-                       r.oot_previous, r.oot_change_pct, r.investigation_ref
+                       r.oot_previous, r.oot_change_pct, r.investigation_ref, r.l1_at, r.approved_at,
+                       r.rejected_at, r.rejected_at IS NOT NULL AS was_rejected, r.rejected_reason,
+                       r.reopen_count, r.reopen_reason,
+                       COALESCE(l1.display_name, l1.username) AS l1_name,
+                       COALESCE(ap.display_name, ap.username) AS approved_name,
+                       COALESCE(rj.display_name, rj.username) AS rejected_name,
+                       EXISTS (SELECT 1 FROM app.result_replicate x
+                                WHERE x.tenant_id = r.tenant_id AND x.test_result_id = r.id
+                                  AND (x.version > 0 OR x.deleted_at IS NOT NULL)) AS edited
                   FROM app.test_result r
                   JOIN app.spec_test st ON st.tenant_id = r.tenant_id AND st.id = r.spec_test_id
                   LEFT JOIN app.app_user u ON u.tenant_id = r.tenant_id AND u.id = r.analyst_user_id
+                  LEFT JOIN app.app_user l1 ON l1.tenant_id = r.tenant_id AND l1.id = r.l1_by
+                  LEFT JOIN app.app_user ap ON ap.tenant_id = r.tenant_id AND ap.id = r.approved_by
+                  LEFT JOIN app.app_user rj ON rj.tenant_id = r.tenant_id AND rj.id = r.rejected_by
                  WHERE r.study_timepoint_id = ? AND r.deleted_at IS NULL AND r.required
                  ORDER BY st.sort_order, st.display_name
                 """)
             .param(timepointId)
             .query((rs, _) -> {
                 UUID id = rs.getObject("id", UUID.class);
+                String status = rs.getString("status");
+                OffsetDateTime l1At = rs.getObject("l1_at", OffsetDateTime.class);
+                OffsetDateTime approvedAt = rs.getObject("approved_at", OffsetDateTime.class);
+                OffsetDateTime rejectedAt = rs.getObject("rejected_at", OffsetDateTime.class);
+                int reopened = rs.getInt("reopen_count");
+                List<String> exceptions = new ArrayList<>();
+                for (String flag : List.of("oos", "oot", "alert", "mixed", "edited")) {
+                    if (rs.getBoolean(flag)) {
+                        exceptions.add(flag.toUpperCase(Locale.ROOT));
+                    }
+                }
+                if (status.equals("NOT_TESTED")) {
+                    exceptions.add("NOT_TESTED");
+                }
+                if (rs.getBoolean("was_rejected") && !status.equals("REJECTED")) {
+                    exceptions.add("REJECTED_BEFORE");
+                }
+                if (reopened > 0) {
+                    exceptions.add("REOPENED");
+                }
+                Review review = new Review(ResultRules.stage(status, l1At, approvedAt, level),
+                        rs.getString("l1_name"), l1At, rs.getString("approved_name"), approvedAt,
+                        rs.getString("rejected_name"), rejectedAt, rs.getString("rejected_reason"), reopened,
+                        rs.getString("reopen_reason"), exceptions);
                 return new TestResult(id, rs.getLong("version"), rs.getObject("spec_test_id", UUID.class),
                         rs.getString("display_name"), rs.getString("results_format"), rs.getString("unit_code"),
                         rs.getInt("replicates"), rs.getObject("decimals", Integer.class),
@@ -161,21 +233,37 @@ public class ResultEntryService {
                         rs.getObject("submitted_at", OffsetDateTime.class), rs.getBoolean("oos"),
                         rs.getBoolean("alert"), rs.getBoolean("oot"), rs.getString("flag_reason"),
                         rs.getBigDecimal("oot_previous"), rs.getBigDecimal("oot_change_pct"),
-                        rs.getString("investigation_ref"));
+                        rs.getString("investigation_ref"), review);
             })
             .list();
         boolean editable = tp.status().equals("IN_TESTING") && s.status().equals("APPROVED")
-                && CurrentUserHolder.require().grants().scopeOf("result.enter").includes(s.siteId());
-        return new TimepointResults(timepointId, s.id(), s.studyCode(), s.productCode(), s.lotNumber(),
-                s.conditionLabel(), tp.label(), tp.status(), tp.pulledOn(), tp.startedOn(), rules.today(s.siteId()),
-                rules.referenceRequired(s.siteId()), editable, results);
+                && access.hasAt("result.enter", s.siteId());
+        List<String> exceptions = new ArrayList<>();
+        String outOfWindow = tp.outOfWindow();
+        if (outOfWindow != null) {
+            exceptions.add("PULLED_" + outOfWindow);
+        }
+        if (tp.backEntry()) {
+            exceptions.add("BACK_ENTRY");
+        }
+        LocalDate pulledOn = tp.pulledOn();
+        LocalDate startedOn = tp.startedOn();
+        if (pulledOn != null && startedOn != null && startedOn.isAfter(pulledOn.plusDays(tp.testingDays()))) {
+            exceptions.add("TESTING_LATE");
+        }
+        return new TimepointResults(timepointId, tp.version(), s.id(), s.studyCode(), s.productCode(),
+                s.lotNumber(), s.conditionLabel(), tp.label(), tp.status(), pulledOn, startedOn, tp.completedOn(),
+                rules.today(s.siteId()), rules.referenceRequired(s.siteId()), editable, level.name(), exceptions,
+                level == ApprovalLevel.DOUBLE && access.hasAt("result.approve.l1", s.siteId()),
+                access.hasAt("result.approve.final", s.siteId()), access.hasAt("result.edit_approved", s.siteId()),
+                results);
     }
 
     /** Saves a draft: replicates parsed and stored, the reportable value calculated (IN_PROGRESS). */
     @RequirePermission("result.enter")
     @Transactional
     public TimepointResults save(UUID resultId, Draft in) {
-        return saveDraft(resultId, in, null);
+        return timepoint(saveDraft(resultId, in, null));
     }
 
     /**
@@ -184,11 +272,12 @@ public class ResultEntryService {
      */
     @RequirePermission("result.import")
     @Transactional
-    public TimepointResults saveImported(UUID resultId, Draft in, String source) {
-        return saveDraft(resultId, in, source);
+    public void saveImported(UUID resultId, Draft in, String source) {
+        saveDraft(resultId, in, source);
     }
 
-    private TimepointResults saveDraft(UUID resultId, Draft in, @Nullable String source) {
+    /** Saves the draft and returns its time point. */
+    private UUID saveDraft(UUID resultId, Draft in, @Nullable String source) {
         Row r = lockedEditable(resultId, in.expectedVersion());
         List<@Nullable String> given = in.replicates();
         List<@Nullable String> inputs = given == null ? List.of() : given;
@@ -323,7 +412,7 @@ public class ResultEntryService {
         if (!changes.isEmpty()) {
             record(s, "RESULT_SAVE", source, changes);
         }
-        return timepoint(r.timepointId());
+        return r.timepointId();
     }
 
     /** Submits a complete draft for review (SUBMITTED): all replicates, analyst, test date, reference if required. */
@@ -356,6 +445,9 @@ public class ResultEntryService {
                 new FieldChange(r.testName() + ".status", r.status(), "SUBMITTED"),
                 new FieldChange(r.testName() + ".reportable", null, r.display())));
         notifyFlagged(r, s);
+        String label = jdbc.sql("SELECT COALESCE(label, '') FROM app.study_timepoint WHERE id = ?")
+                .param(r.timepointId()).query(String.class).single();
+        reviewNotices.reviewersOf(s, r.timepointId(), label, false);
         return timepoint(r.timepointId());
     }
 
@@ -454,23 +546,11 @@ public class ResultEntryService {
                 (kind.equals("RESULT_OOS") ? "OOS: " : "OOT: ") + s.studyCode() + " " + label + " " + r.testName(),
                 s.productCode() + " lot " + s.lotNumber() + " · " + r.display() + " · " + reason,
                 "/results/" + r.timepointId());
-        for (UUID user : jdbc.sql("""
-                SELECT DISTINCT u.id
-                  FROM app.app_user u
-                  JOIN app.user_site_role ur ON ur.tenant_id = u.tenant_id AND ur.user_id = u.id
-                                            AND ur.deleted_at IS NULL
-                  JOIN app.role_permission rp ON rp.tenant_id = ur.tenant_id AND rp.role_id = ur.role_id
-                                             AND rp.deleted_at IS NULL AND rp.permission = 'investigation.manage'
-                 WHERE u.deleted_at IS NULL AND u.status <> 'DEACTIVATED'
-                   AND (ur.site_id IS NULL OR ur.site_id = ?)
-                   AND ur.valid_from <= current_date AND (ur.valid_to IS NULL OR ur.valid_to >= current_date)
-                """)
-                .param(s.siteId())
-                .query((rs, _) -> Objects.requireNonNull(rs.getObject(1, UUID.class)))
-                .list()) {
+        for (UUID user : rules.holders("investigation.manage", s.siteId())) {
             notifications.raise(notice.to(user));
         }
     }
+
 
     private static String flagText(boolean oos, boolean alert, boolean oot) {
         List<String> out = new ArrayList<>();
@@ -539,7 +619,7 @@ public class ResultEntryService {
         if (!s.status().equals("APPROVED")) {
             throw ApiException.invalidState(s.status(), "ENTER_RESULTS");
         }
-        if (!List.of("PLANNED", "IN_PROGRESS").contains(r.status())) {
+        if (!List.of("PLANNED", "IN_PROGRESS", "REJECTED").contains(r.status())) {
             throw ApiException.invalidState(r.status(), "ENTER_RESULTS");
         }
         if (expectedVersion == null || expectedVersion != r.version()) {
