@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.Serial;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.nio.charset.CharacterCodingException;
@@ -57,6 +58,9 @@ public record ImportTable(List<String> headers, List<Row> rows) {
 
     /** Why a file can't be read. */
     public static final class FormatException extends Exception {
+        @Serial
+        private static final long serialVersionUID = 1L;
+
         public FormatException(String message) {
             super(message);
         }
