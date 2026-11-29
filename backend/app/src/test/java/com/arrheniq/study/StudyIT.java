@@ -618,7 +618,9 @@ class StudyIT extends PostgresIntegrationTest {
     @Test
     @Requirement("URS-INV-006")
     void aDestructionIsSignedByTheDestroyerAndThenByTheWitness() throws Exception {
-        String study = approvedStudy(protocolWithUnits(), "CH-02");     // 11 placed, 7 still needed → 4 spare
+        LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
+        // started yesterday, so today is a valid destruction date; 11 placed, 7 still needed → 4 spare
+        String study = approvedStudy(protocolWithUnits(), "CH-02", today.minusDays(1));
         long version = Long.parseLong(first(Pattern.compile("\"version\":(\\d+)"),
                 body(call(manager, get("/api/v1/studies/" + study)))));
         String witnesses = body(call(manager, get("/api/v1/studies/" + study + "/destruction-witnesses")));
