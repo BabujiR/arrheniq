@@ -60,7 +60,7 @@ public class PullCalendarService {
         List<Object> all = new ArrayList<>(List.of(from, to));
         all.addAll(params);
         List<PullCalendar.Pull> pulls = jdbc.sql("""
-                SELECT t.id AS timepoint_id, s.id AS study_id, s.study_code, s.site_id, st.code AS site_code,
+                SELECT t.id AS timepoint_id, t.version, s.id AS study_id, s.study_code, s.site_id, st.code AS site_code,
                        st.time_zone, p.code AS product_code, p.name AS product_name, s.lot_number,
                        COALESCE(cond.label, s.condition_code) AS condition_label, s.storage_location_code,
                        COALESCE(loc.label, s.storage_location_code) AS storage_location_label,
@@ -92,7 +92,7 @@ public class PullCalendarService {
                 LocalDate wFrom = pull.minusDays(rs.getInt("window_days_before"));
                 LocalDate wTo = pull.plusDays(rs.getInt("window_days_after"));
                 LocalDate today = LocalDate.now(ZoneId.of(rs.getString("time_zone")));
-                return new PullCalendar.Pull(rs.getObject("timepoint_id", UUID.class),
+                return new PullCalendar.Pull(rs.getObject("timepoint_id", UUID.class), rs.getLong("version"),
                         rs.getObject("study_id", UUID.class), rs.getString("study_code"),
                         rs.getObject("site_id", UUID.class), rs.getString("site_code"), rs.getString("product_code"),
                         rs.getString("product_name"), rs.getString("lot_number"), rs.getString("condition_label"),

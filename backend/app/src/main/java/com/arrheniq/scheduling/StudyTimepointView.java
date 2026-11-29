@@ -10,9 +10,11 @@ import java.util.UUID;
  * or {@code MANUAL} with {@code statusReason}), the pull window (± {@code scheduling.pull_window_days}), its stored
  * status and where it stands today ({@link PullState}). {@code fromProtocol} is false for time points added to this
  * study only; {@code backEntered} marks a pull that was already past when the study was entered (URS-STU-007).
+ * Once pulled: the date pulled (site calendar date), by whom, and EARLY or LATE when outside the window (S3.2).
  */
 public record StudyTimepointView(UUID id, long version, int seq, String label, long value, String unit,
                                  LocalDate calculatedDate, LocalDate pullDate, @Nullable String ruleApplied,
                                  LocalDate windowFrom, LocalDate windowTo, int unitsPlanned, String status,
                                  PullState state, @Nullable String statusReason, boolean fromProtocol,
-                                 boolean backEntered) { }
+                                 boolean backEntered, @Nullable LocalDate pulledOn, @Nullable String pulledBy,
+                                 @Nullable String pulledOutOfWindow) { }

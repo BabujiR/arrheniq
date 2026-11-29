@@ -44,28 +44,32 @@ public class ScheduleService {
     private record Tp(UUID id, long version, int seq, String label, long value, String unit,
                       LocalDate calculatedDate, LocalDate pullDate, @Nullable String ruleApplied, int windowBefore,
                       int windowAfter, int unitsPlanned, String status, @Nullable String statusReason,
-                      boolean fromProtocol, boolean backEntered) {
+                      boolean fromProtocol, boolean backEntered, @Nullable LocalDate pulledOn,
+                      @Nullable String pulledBy, @Nullable String pulledOutOfWindow) {
 
         StudyTimepointView view(LocalDate today) {
             LocalDate from = pullDate.minusDays(windowBefore);
             LocalDate to = pullDate.plusDays(windowAfter);
             return new StudyTimepointView(id, version, seq, label, value, unit, calculatedDate, pullDate, ruleApplied,
                     from, to, unitsPlanned, status, PullState.of(status, from, to, today, backEntered), statusReason,
-                    fromProtocol, backEntered);
+                    fromProtocol, backEntered, pulledOn, pulledBy, pulledOutOfWindow);
         }
     }
 
     private static final String TP_COLUMNS = """
             id, version, seq, COALESCE(label, '') AS label, value, unit, calculated_date, scheduled_date,
             date_rule_applied, window_days_before, window_days_after, units_planned, status, status_reason,
-            protocol_timepoint_id IS NOT NULL AS from_protocol, back_entered""";
+            protocol_timepoint_id IS NOT NULL AS from_protocol, back_entered, pulled_on, pulled_out_of_window,
+            (SELECT COALESCE(u.display_name, u.username) FROM app.app_user u
+              WHERE u.tenant_id = study_timepoint.tenant_id AND u.id = study_timepoint.pulled_by) AS pulled_by_name""";
 
     private static final RowMapper<Tp> TP = (rs, _) -> new Tp(rs.getObject("id", UUID.class), rs.getLong("version"),
             rs.getInt("seq"), rs.getString("label"), rs.getBigDecimal("value").longValue(), rs.getString("unit"),
             rs.getObject("calculated_date", LocalDate.class), rs.getObject("scheduled_date", LocalDate.class),
             rs.getString("date_rule_applied"), rs.getInt("window_days_before"), rs.getInt("window_days_after"),
             rs.getInt("units_planned"), rs.getString("status"), rs.getString("status_reason"),
-            rs.getBoolean("from_protocol"), rs.getBoolean("back_entered"));
+            rs.getBoolean("from_protocol"), rs.getBoolean("back_entered"), rs.getObject("pulled_on", LocalDate.class),
+            rs.getString("pulled_by_name"), rs.getString("pulled_out_of_window"));
 
     private final JdbcClient jdbc;
     private final StudyService studies;

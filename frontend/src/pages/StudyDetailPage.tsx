@@ -38,6 +38,8 @@ import { notifyError, notifySuccess } from '../components/notify';
 import { ReasonModal } from '../components/ReasonModal';
 import { StatusBadge } from '../components/StatusBadge';
 import { InventoryCard } from '../scheduling/InventoryCard';
+import { PullModal } from '../scheduling/PullModal';
+import type { PullTarget } from '../scheduling/pullCalendar';
 import { PullDatePreviewCard } from '../scheduling/PullDatePreviewCard';
 import { formatDay, ruleText } from '../scheduling/pullDates';
 import { rememberPendingSignature, takePendingSignature } from '../signing/pendingSignature';
@@ -337,7 +339,9 @@ export function StudyDetailPage() {
 
             {approved
               ? can('schedule.view') && (
-                  <ScheduleCard studyId={s.id} data={schedule.data} canChange={s.status === 'APPROVED' && can('schedule.change_date')} />
+                  <ScheduleCard studyId={s.id} studyCode={s.studyCode} data={schedule.data}
+                                canChange={s.status === 'APPROVED' && can('schedule.change_date')}
+                                canPull={s.status === 'APPROVED' && can('pull.perform')} />
                 )
               : can('masterdata.view') && (
                   <PullDatePreviewCard versionId={s.protocolVersionId} revision={d.version} fixedDate={s.onStabilityDate} />
@@ -487,8 +491,22 @@ function Field({ name, value, onClick }: { name: string; value: string; onClick?
 }
 
 /** The stored schedule of an approved study (URS-SCH-001..004): states, windows and changes with reasons. */
-function ScheduleCard({ studyId, data, canChange }: { studyId: string; data?: StudySchedule; canChange: boolean }) {
+function ScheduleCard({
+  studyId,
+  studyCode,
+  data,
+  canChange,
+  canPull,
+}: {
+  studyId: string;
+  studyCode: string;
+  data?: StudySchedule;
+  canChange: boolean;
+  canPull: boolean;
+}) {
   const queryClient = useQueryClient();
+  const [pulling, setPulling] = useState<PullTarget[]>([]);
+  const actions = canChange || canPull;
   const [moving, setMoving] = useState<StudyTimepoint | null>(null);
   const [cancelling, setCancelling] = useState<StudyTimepoint | null>(null);
   const [adding, setAdding] = useState(false);
@@ -542,7 +560,7 @@ function ScheduleCard({ studyId, data, canChange }: { studyId: string; data?: St
               <Table.Th>Window</Table.Th>
               <Table.Th ta="right">Units</Table.Th>
               <Table.Th>State</Table.Th>
-              {canChange && <Table.Th />}
+              {actions && <Table.Th />}
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -588,17 +606,40 @@ function ScheduleCard({ studyId, data, canChange }: { studyId: string; data?: St
                 <Table.Td ta="right">{t.unitsPlanned}</Table.Td>
                 <Table.Td>
                   <StatusBadge status={t.state} />
+                  {t.pulledOn && (
+                    <Text size="xs" c="dimmed" mt={2}>
+                      {formatDay(t.pulledOn)}
+                      {t.pulledBy ? ` · ${t.pulledBy}` : ''}
+                    </Text>
+                  )}
+                  {t.pulledOutOfWindow && (
+                    <Text size="xs" c="orange">
+                      pulled {t.pulledOutOfWindow.toLowerCase()}
+                    </Text>
+                  )}
                 </Table.Td>
-                {canChange && (
+                {actions && (
                   <Table.Td>
                     {t.status === 'SCHEDULED' && (
                       <Group gap={4} wrap="nowrap" justify="flex-end">
-                        <Button size="compact-xs" variant="subtle" onClick={() => setMoving(t)}>
-                          Change date
-                        </Button>
-                        <Button size="compact-xs" variant="subtle" color="red" onClick={() => setCancelling(t)}>
-                          Cancel
-                        </Button>
+                        {canPull && t.unitsPlanned > 0 && (
+                          <Button size="compact-xs" variant="light"
+                                  onClick={() => setPulling([{ timepointId: t.id, version: t.version, studyId,
+                                    studyCode, label: t.label, unitsPlanned: t.unitsPlanned, windowFrom: t.windowFrom,
+                                    windowTo: t.windowTo, backEntered: t.backEntered }])}>
+                            Pull
+                          </Button>
+                        )}
+                        {canChange && (
+                          <>
+                            <Button size="compact-xs" variant="subtle" onClick={() => setMoving(t)}>
+                              Change date
+                            </Button>
+                            <Button size="compact-xs" variant="subtle" color="red" onClick={() => setCancelling(t)}>
+                              Cancel
+                            </Button>
+                          </>
+                        )}
                       </Group>
                     )}
                   </Table.Td>
@@ -609,6 +650,7 @@ function ScheduleCard({ studyId, data, canChange }: { studyId: string; data?: St
         </Table>
       )}
 
+      <PullModal targets={pulling} today={data?.today} onClose={() => setPulling([])} />
       <ChangePullDate timepoint={moving} today={data?.today} onClose={() => setMoving(null)}
                       onDone={(next, tp) => {
                         setMoving(null);

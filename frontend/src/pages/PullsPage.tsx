@@ -23,8 +23,11 @@ import { DataGrid } from '../components/DataGrid';
 import { IconDownload, IconPull } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
+import { useSession } from '../auth/SessionProvider';
+import { PullModal } from '../scheduling/PullModal';
 import { formatDay, ruleText, todayIso } from '../scheduling/pullDates';
 import {
+  type PullTarget,
   addDays,
   addMonths,
   isWeekend,
@@ -41,7 +44,7 @@ type StateFilter = 'ALL' | 'OVERDUE' | 'DUE' | 'UPCOMING';
 
 const STATE_COLORS: Partial<Record<PullState, string>> = { OVERDUE: 'red', DUE: 'yellow', UPCOMING: 'blue' };
 
-const columns: ColDef<PullItem>[] = [
+const baseColumns: ColDef<PullItem>[] = [
   {
     colId: 'pullDate',
     headerName: 'Pull date',
@@ -98,6 +101,20 @@ const columns: ColDef<PullItem>[] = [
   { field: 'siteCode', headerName: 'Site', maxWidth: 90 },
 ];
 
+function target(p: PullItem): PullTarget {
+  return {
+    timepointId: p.timepointId,
+    version: p.version,
+    studyId: p.studyId,
+    studyCode: p.studyCode,
+    label: p.label,
+    unitsPlanned: p.unitsPlanned,
+    windowFrom: p.windowFrom,
+    windowTo: p.windowTo,
+    backEntered: p.state === 'BACK_ENTRY',
+  };
+}
+
 function shortDay(iso: string): string {
   return formatDay(iso).replace(/ \d{4}$/, '');
 }
@@ -117,7 +134,36 @@ function download(name: string, text: string) {
  */
 export function PullsPage() {
   const navigate = useNavigate();
+  const { can } = useSession();
+  const canPull = can('pull.perform');
   const today = todayIso();
+  const [selected, setSelected] = useState<PullItem[]>([]);
+  const [pulling, setPulling] = useState<PullItem[]>([]);
+  const columns = useMemo<ColDef<PullItem>[]>(
+    () =>
+      canPull
+        ? [
+            ...baseColumns,
+            {
+              colId: 'pull',
+              headerName: '',
+              maxWidth: 90,
+              minWidth: 90,
+              sortable: false,
+              filter: false,
+              cellRenderer: (p: ICellRendererParams<PullItem>) =>
+                p.data && p.data.unitsPlanned > 0 ? (
+                  <Group h="100%">
+                    <Button size="compact-xs" variant="light" onClick={() => setPulling([p.data!])}>
+                      Pull
+                    </Button>
+                  </Group>
+                ) : null,
+            },
+          ]
+        : baseColumns,
+    [canPull],
+  );
   const [view, setView] = useState<View>('week');
   const [anchor, setAnchor] = useState(() => weekStart(today));
   const [site, setSite] = useState<string | null>(null);
@@ -153,7 +199,7 @@ export function PullsPage() {
       <PageHeader
         icon={<IconPull size={24} />}
         title="Pulls"
-        description="What comes out of the chambers when, across all studies at your sites. Overdue pulls are always listed first."
+        description="What comes out of the chambers when, across all studies at your sites. Overdue pulls first; tick several to record them together."
         actions={
           <>
             <SegmentedControl
@@ -165,6 +211,11 @@ export function PullsPage() {
                 { value: 'month', label: 'Month' },
               ]}
             />
+            {canPull && selected.length > 0 && (
+              <Button onClick={() => setPulling(selected)}>
+                Record {selected.length} {selected.length === 1 ? 'pull' : 'pulls'}
+              </Button>
+            )}
             <Button
               variant="default"
               leftSection={<IconDownload />}
@@ -230,10 +281,19 @@ export function PullsPage() {
           loading={calendar.isPending}
           emptyMessage={all.length === 0 ? 'No pulls this week.' : 'No pull matches the filters.'}
           onRowClick={open}
+          onSelectionChange={canPull ? setSelected : undefined}
+          selectable={(p) => p.unitsPlanned > 0}
         />
       ) : (
         <MonthView grid={grid} month={anchor} today={today} data={calendar.data} pulls={pulls} site={site} onOpen={open} />
       )}
+
+      <PullModal
+        targets={pulling.map(target)}
+        today={pulling[0]?.siteToday}
+        onClose={() => setPulling([])}
+        onDone={() => setSelected([])}
+      />
     </>
   );
 }

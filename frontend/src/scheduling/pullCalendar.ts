@@ -86,3 +86,25 @@ export function pullsCsv(pulls: PullItem[]): string {
     `${p.productCode} ${p.productName}`, p.lotNumber, p.conditionLabel, p.storageLocationCode, p.label, p.unitsPlanned]);
   return [header, ...rows].map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
+
+/** A scheduled time point to pull, as the work list or the study's schedule shows it. */
+export interface PullTarget {
+  timepointId: string;
+  version: number;
+  studyId: string;
+  studyCode: string;
+  label: string;
+  unitsPlanned: number;
+  windowFrom: string;
+  windowTo: string;
+  /** back-entered pulls (URS-STU-007) are exempt from the window check */
+  backEntered: boolean;
+}
+
+/** EARLY / LATE for a pull on `date` (yyyy-mm-dd), or null inside the window, for back-entered pulls or no date. */
+export function outOfWindow(t: PullTarget, date: string): 'EARLY' | 'LATE' | null {
+  if (t.backEntered || !date) {
+    return null;
+  }
+  return date < t.windowFrom ? 'EARLY' : date > t.windowTo ? 'LATE' : null;
+}

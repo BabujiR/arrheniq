@@ -12,7 +12,7 @@ import java.util.UUID;
  */
 public record PullCalendar(LocalDate from, LocalDate to, List<Pull> pulls, List<Holiday> holidays) {
 
-    public record Pull(UUID timepointId, UUID studyId, String studyCode, UUID siteId, String siteCode,
+    public record Pull(UUID timepointId, long version, UUID studyId, String studyCode, UUID siteId, String siteCode,
                        String productCode, String productName, String lotNumber, String conditionLabel,
                        String storageLocationCode, String storageLocationLabel, String label, LocalDate pullDate,
                        LocalDate windowFrom, LocalDate windowTo, int unitsPlanned, PullState state,

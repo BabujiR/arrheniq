@@ -492,6 +492,74 @@ class StudyIT extends PostgresIntegrationTest {
                 && chunk(after, "\"label\":\"Initial\"").contains("\"unitsPulled\":3"), after);
     }
 
+    /**
+     * URS-INV-002, URS-SCH-007: a pull takes the planned units out of the ledger and moves the time point to
+     * PULLED; a wrong barcode, a partial pull (unless enabled), more than planned, a future date, no permission
+     * and another site's study are refused; outside the window a comment is required and the pull is flagged.
+     */
+    @Test
+    @Requirement({"URS-INV-002", "URS-SCH-007", "URS-INV-004"})
+    void aPullTakesThePlannedUnitsAndMovesTheTimePointToPulled() throws Exception {
+        LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
+        String study = approvedStudy(protocolWithUnits(), "CH-02", today.minusDays(1));   // initial due now
+        String code = first(STUDY_CODE, body(call(manager, get("/api/v1/studies/" + study))));
+        String initial = timepoint(study, "Initial");
+
+        assertError(pull(manager, today, initial, 0, null, code + "-01", null), "SCAN_MISMATCH");
+        assertError(pull(manager, today, initial, 0, 2, null, null), "PARTIAL_NOT_ALLOWED");
+        assertError(pull(manager, today, initial, 0, 4, null, null), "OUT_OF_RANGE");
+        assertError(pull(manager, today.plusDays(1), initial, 0, null, null, null), "IN_THE_FUTURE");
+        assertEquals(403, pull(approver, today, initial, 0, null, null, null).getResponse().getStatus());
+        assertEquals(404, pull(managerS2, today, initial, 0, null, null, null).getResponse().getStatus());
+
+        MvcResult pulled = pull(manager, today, initial, 0, null, " " + code.toLowerCase() + "-00 ", null);
+        assertEquals(200, pulled.getResponse().getStatus(), body(pulled));
+        assertTrue(body(pulled).contains("\"units\":3") && body(pulled).contains("\"outOfWindow\":null"), body(pulled));
+        String tp = chunk(body(call(manager, get("/api/v1/studies/" + study + "/schedule"))), "\"label\":\"Initial\"");
+        assertTrue(tp.contains("\"status\":\"PULLED\"") && tp.contains("\"pulledOn\":\"" + today + "\"")
+                && tp.contains("\"pulledBy\":\"Sam Manager\""), tp);
+        String inventory = body(call(manager, get("/api/v1/studies/" + study + "/inventory")));
+        assertTrue(inventory.contains("\"pulled\":3") && inventory.contains("\"remaining\":8")
+                && chunk(inventory, "\"type\":\"PULL\"").contains("\"scannedLabel\":\"" + code.toLowerCase() + "-00\""),
+                inventory);
+        assertTrue(auditTrail("STUDY", UUID.fromString(study)).stream()
+                .anyMatch(a -> a.startsWith("PULL") && a.contains("PULLED")));
+        assertEquals(409, pull(manager, today, initial, 0, null, null, null).getResponse().getStatus(),
+                "already pulled (version changed)");
+
+        // 3M is months away: early, so a comment is needed, and it is flagged
+        String threeM = timepoint(study, "3M");
+        assertError(pull(manager, today, threeM, 0, null, null, null), "OUT_OF_WINDOW");
+        ok(pull(manager, today, threeM, 0, null, null, "Pulled early for the method transfer"));
+        assertTrue(chunk(body(call(manager, get("/api/v1/studies/" + study + "/schedule"))), "\"label\":\"3M\"")
+                .contains("\"pulledOutOfWindow\":\"EARLY\""));
+
+        // partial pulls once the site allows them (BR-038)
+        ownerSql("UPDATE app.tenant_setting SET value = 'true' WHERE setting_key = 'inventory.partial_pull_allowed'");
+        ok(pull(manager, today, timepoint(study, "6M"), 0, 1, null, "Early, one unit for the method transfer"));
+        String after = body(call(manager, get("/api/v1/studies/" + study + "/inventory")));
+        assertTrue(after.contains("\"pulled\":6") && after.contains("\"remaining\":5")
+                && after.contains("\"reserveAvailable\":4"), after);
+    }
+
+    /** URS-INV-002: two people recording the same pull at the same time: one succeeds, the other gets a conflict. */
+    @Test
+    @Requirement("URS-INV-002")
+    void concurrentPullsOfOneTimePointRecordItOnce() throws Exception {
+        LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
+        String study = approvedStudy(protocolWithUnits(), "CH-02", today.minusDays(1));
+        String initial = timepoint(study, "Initial");
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<MvcResult> a = pool.submit(() -> pull(manager, today, initial, 0, null, null, null));
+            Future<MvcResult> b = pool.submit(() -> pull(both, today, initial, 0, null, null, null));
+            List<Integer> statuses = new ArrayList<>(List.of(a.get().getResponse().getStatus(),
+                    b.get().getResponse().getStatus()));
+            statuses.sort(null);
+            assertEquals(List.of(200, 409), statuses);
+        }
+        assertTrue(body(call(manager, get("/api/v1/studies/" + study + "/inventory"))).contains("\"pulled\":3"));
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private MvcResult terminate(Actor who, String studyId, long version, @Nullable String reason) throws Exception {
@@ -501,6 +569,26 @@ class StudyIT extends PostgresIntegrationTest {
                 + (reason == null ? "" : ",\"reason\":\"" + reason + "\"") + "}");
     }
 
+
+    /** The id of the time point with this label in the study's schedule. */
+    private String timepoint(String study, String label) throws Exception {
+        return first(ID, chunk(body(call(manager, get("/api/v1/studies/" + study + "/schedule"))),
+                "\"label\":\"" + label + "\""));
+    }
+
+    private MvcResult pull(Actor who, LocalDate on, String timepoint, long version, @Nullable Integer units,
+                           @Nullable String scanned, @Nullable String comment) throws Exception {
+        String item = "{\"timepointId\":\"" + timepoint + "\",\"expectedVersion\":" + version
+                + (units == null ? "" : ",\"units\":" + units)
+                + (scanned == null ? "" : ",\"scannedLabel\":\"" + scanned + "\"") + "}";
+        return send(who, post("/api/v1/pulls/record"), "{\"pulledOn\":\"" + on + "\",\"items\":[" + item + "]"
+                + (comment == null ? "" : ",\"comment\":\"" + comment + "\"") + "}");
+    }
+
+    private static void assertError(MvcResult r, String code) throws Exception {
+        assertEquals(400, r.getResponse().getStatus(), body(r));
+        assertTrue(body(r).contains("\"" + code + "\""), code + " expected: " + body(r));
+    }
 
     /** An approved accelerated protocol with units: 0, 3, 6 months with 3, 2, 2 units, 4 reserve, blisters. */
     private String protocolWithUnits() throws Exception {
@@ -521,7 +609,10 @@ class StudyIT extends PostgresIntegrationTest {
     }
 
     private String approvedStudy(String protocolVersion, String location) throws Exception {
-        LocalDate start = LocalDate.now(ZoneId.of("America/New_York")).plusDays(7);
+        return approvedStudy(protocolVersion, location, LocalDate.now(ZoneId.of("America/New_York")).plusDays(7));
+    }
+
+    private String approvedStudy(String protocolVersion, String location, LocalDate start) throws Exception {
         String study = all(ID, body(send(manager, post("/api/v1/studies"), loginJson(start, protocolVersion, location,
                 null, null)))).getFirst();
         ok(send(manager, post("/api/v1/studies/" + study + "/submit"), "{\"expectedVersion\":0}"));

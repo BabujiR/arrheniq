@@ -433,6 +433,10 @@ export interface StudyTimepoint {
   fromProtocol: boolean;
   /** already past when the study was entered (attested back-entry) */
   backEntered: boolean;
+  /** once pulled: the site calendar date, by whom, and EARLY/LATE when outside the window */
+  pulledOn: string | null;
+  pulledBy: string | null;
+  pulledOutOfWindow: 'EARLY' | 'LATE' | null;
 }
 
 export interface StudySchedule {
@@ -522,6 +526,8 @@ export interface SpecImpact {
 /** One pull on the work list (GET /api/v1/pulls, URS-SCH-005). */
 export interface PullItem {
   timepointId: string;
+  /** the time point's version, for recording the pull */
+  version: number;
   studyId: string;
   studyCode: string;
   siteId: string;
@@ -596,4 +602,23 @@ export interface StudyInventory {
     reversedBy: string | null;
     recordedAt: string;
   }[];
+}
+
+/** One pull to record (POST /api/v1/pulls/record). */
+export interface PullRecordItem {
+  timepointId: string;
+  expectedVersion: number;
+  units?: number;
+  scannedLabel?: string;
+}
+
+/** What was recorded for one time point. */
+export interface RecordedPull {
+  timepointId: string;
+  studyId: string;
+  studyCode: string;
+  label: string;
+  units: number;
+  outOfWindow: 'EARLY' | 'LATE' | null;
+  ledgerEntryId: string;
 }
