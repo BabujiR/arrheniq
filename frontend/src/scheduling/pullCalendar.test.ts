@@ -39,7 +39,7 @@ describe('pull calendar dates', () => {
 describe('pullsCsv', () => {
   it('quotes values that need it', () => {
     const pull: PullItem = {
-      timepointId: 't', studyId: 's', studyCode: '260001', siteId: 'x', siteCode: 'NJ', productCode: 'PAR-500',
+      timepointId: 't', version: 0, studyId: 's', studyCode: '260001', siteId: 'x', siteCode: 'NJ', productCode: 'PAR-500',
       productName: 'Paracetamol, 500 mg', lotNumber: 'P-2611', conditionLabel: '25 °C / 60 % RH',
       storageLocationCode: 'CH-01', storageLocationLabel: 'Chamber 1', label: '3M', pullDate: '2026-12-01',
       windowFrom: '2026-11-28', windowTo: '2026-12-04', unitsPlanned: 3, state: 'DUE', ruleApplied: null,
