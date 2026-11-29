@@ -39,7 +39,7 @@ later this week, and the next pulls. *Say:* “This is the first thing a stabili
 
 **2. Pull work list (smanager, 2–3 min).** Click “Open work list” on the Home card, or Pulls in the menu. The page
 opens on the week list for the current week (Monday to Sunday). Each row is one pull: one time point of one study.
-- **Overdue first.** The P-2612 initial pull is at the top, in red, with a banner above the list: its pull window
+- **Overdue first.** The initial pull of lot P-2612 (column “Product · lot”: `PAR-500 · lot P-2612`; the Study column shows its study ID, e.g. `260007`) is at the top, in red, with a banner above the list: its pull window
   (pull date ± 3 days) has ended and it hasn't been pulled. Overdue pulls are listed in every week you look at, not
   only the week of their date, so a late pull can't be lost by paging forward.
 - **Due now.** The two P-2611 3M pulls (one per chamber) are DUE: today is inside their window. A due pull is

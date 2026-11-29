@@ -506,9 +506,9 @@ function ScheduleCard({ studyId, data, canChange }: { studyId: string; data?: St
 
   return (
     <Card withBorder radius="md" className="arq-fade-in">
-      <Group justify="space-between" mb="sm" wrap="nowrap">
-        <Group gap="xs" wrap="nowrap">
-          <ThemeIcon size={28} radius="md" variant="light" color="teal">
+      <Group justify="space-between" align="flex-start" mb="sm" wrap="nowrap">
+        <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+          <ThemeIcon size={28} radius="md" variant="light" color="teal" style={{ flexShrink: 0 }}>
             <IconCalendar />
           </ThemeIcon>
           <div>
@@ -520,7 +520,8 @@ function ScheduleCard({ studyId, data, canChange }: { studyId: string; data?: St
           </div>
         </Group>
         {canChange && (
-          <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={() => setAdding(true)}>
+          <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={() => setAdding(true)}
+                  style={{ flexShrink: 0 }}>
             Add time point
           </Button>
         )}
