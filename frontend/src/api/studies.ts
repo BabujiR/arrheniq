@@ -1,11 +1,12 @@
 import { api } from './http';
-import type { SpecImpact, StudyDetails, StudyLoginInput, StudySchedule, StudySummary, StudyUpdateInput } from './types';
+import type { SpecImpact, StudyDetails, StudyInventory, StudyLoginInput, StudySchedule, StudySummary, StudyUpdateInput } from './types';
 
 export const studyKeys = {
   all: ['studies'] as const,
   list: (filter: { q?: string; productId?: string; status?: string }) => ['studies', filter] as const,
   study: (id: string) => ['study', id] as const,
   schedule: (id: string) => ['study-schedule', id] as const,
+  inventory: (id: string) => ['study-inventory', id] as const,
 };
 
 function query(params: Record<string, string | undefined>): string {
@@ -42,6 +43,8 @@ export const studiesApi = {
   /** what approving a specification version would affect (URS-MD-005) */
   specImpact: (specVersionId: string) => api<SpecImpact>('GET', `/api/v1/spec-versions/${specVersionId}/impact`),
   schedule: (id: string) => api<StudySchedule>('GET', `/api/v1/studies/${id}/schedule`),
+  /** units placed, pulled, destroyed and left, and the ledger behind them (URS-INV-001) */
+  inventory: (id: string) => api<StudyInventory>('GET', `/api/v1/studies/${id}/inventory`),
   addTimepoint: (
     studyId: string,
     input: { value: number; unit: string; label?: string; unitsPlanned: number; reason: string },

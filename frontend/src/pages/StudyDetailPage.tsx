@@ -37,6 +37,7 @@ import { IconCalendar, IconEdit, IconPlus, IconReject, IconSend, IconSignature, 
 import { notifyError, notifySuccess } from '../components/notify';
 import { ReasonModal } from '../components/ReasonModal';
 import { StatusBadge } from '../components/StatusBadge';
+import { InventoryCard } from '../scheduling/InventoryCard';
 import { PullDatePreviewCard } from '../scheduling/PullDatePreviewCard';
 import { formatDay, ruleText } from '../scheduling/pullDates';
 import { rememberPendingSignature, takePendingSignature } from '../signing/pendingSignature';
@@ -341,6 +342,8 @@ export function StudyDetailPage() {
               : can('masterdata.view') && (
                   <PullDatePreviewCard versionId={s.protocolVersionId} revision={d.version} fixedDate={s.onStabilityDate} />
                 )}
+
+            {(approved || s.status === 'TERMINATED') && can('schedule.view') && <InventoryCard studyId={s.id} />}
 
             <Card withBorder radius="md" className="arq-fade-in">
               <Group gap="xs" mb="sm">

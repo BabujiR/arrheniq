@@ -550,3 +550,50 @@ export interface PullCalendar {
   pulls: PullItem[];
   holidays: { siteId: string; siteCode: string; date: string }[];
 }
+
+export type InventoryEntryType = 'PLACE' | 'PULL' | 'EXTRA_PULL' | 'DESTROY' | 'REVERSAL' | 'ADJUST' | 'TRANSFER_TO_RESERVE';
+
+/** A study's units (GET /api/v1/studies/{id}/inventory, URS-INV-001). */
+export interface StudyInventory {
+  studyId: string;
+  fillUnitCode: string | null;
+  balance: {
+    placed: number;
+    pulled: number;
+    extraPulled: number;
+    destroyed: number;
+    remaining: number;
+    reserveUnits: number;
+    reserveAvailable: number;
+    /** units planned for the time points not pulled yet */
+    stillNeeded: number;
+    /** units still needed that the stock left for testing can't cover */
+    shortfall: number;
+  };
+  timepoints: {
+    timepointId: string;
+    label: string;
+    pullDate: string;
+    status: string;
+    unitsPlanned: number;
+    unitsPulled: number;
+    extraPulled: number;
+  }[];
+  /** the ledger, oldest first; quantity is signed (+ in, − out) */
+  entries: {
+    id: string;
+    type: InventoryEntryType;
+    quantity: number;
+    performedOn: string;
+    performedBy: string;
+    witness: string | null;
+    timepointId: string | null;
+    timepointLabel: string | null;
+    comment: string | null;
+    method: string | null;
+    scannedLabel: string | null;
+    reversesEntryId: string | null;
+    reversedBy: string | null;
+    recordedAt: string;
+  }[];
+}

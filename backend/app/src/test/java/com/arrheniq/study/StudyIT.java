@@ -88,6 +88,7 @@ class StudyIT extends PostgresIntegrationTest {
     private String specification;
     private String longTerm;    // approved protocol version, 25C60RH, 0..36 months
     private String accelerated; // approved protocol version, 40C75RH, 0..6 months
+    private String assay;       // test method
 
     private record Actor(UUID id, OAuth2AuthenticationToken auth, MockHttpSession session, Cookie xsrf) { }
 
@@ -110,7 +111,7 @@ class StudyIT extends PostgresIntegrationTest {
                 SELECT app.current_tenant(), gen_random_uuid(), d.id, v.code, v.label
                   FROM app.dictionary d, (VALUES ('CH-01', 'Chamber 1 (25/60)'), ('CH-02', 'Chamber 2 (40/75)')) v(code, label)
                  WHERE d.code = 'STORAGE_LOCATION'""");
-        String assay = created(send(manager, post("/api/v1/test-methods"), """
+        assay = created(send(manager, post("/api/v1/test-methods"), """
                 {"code":"ASSAY","name":"Assay (HPLC)","resultsFormat":"NUMERIC","unitCode":"%LC","replicates":2}"""));
         product = UUID.fromString(created(send(manager, post("/api/v1/products"), """
                 {"siteId":"%s","code":"MET-500","name":"Metformin","productType":"DRUG_PRODUCT",
@@ -400,7 +401,6 @@ class StudyIT extends PostgresIntegrationTest {
         MvcResult next = send(manager, post("/api/v1/specifications/" + specification + "/versions"), "");
         assertEquals(201, next.getResponse().getStatus(), body(next));
         String v2 = first(ID, body(next));
-        String assay = first(Pattern.compile("\"testMethodId\":\"([0-9a-f-]{36})\""), body(next));
         ok(send(manager, put("/api/v1/spec-versions/" + v2), """
                 {"expectedVersion":0,"data":{"tests":[{"testMethodId":"%s","lowerLimit":97,"upperLimit":103}]}}"""
                 .formatted(assay)));
@@ -452,6 +452,46 @@ class StudyIT extends PostgresIntegrationTest {
                 .getResponse().getStatus());
     }
 
+    /**
+     * URS-INV-001: approving a study places its units (for testing + reserve) in the ledger; the ledger is never
+     * changed, its balance never goes below zero and a reversal must mirror its entry (V18).
+     */
+    @Test
+    @Requirement("URS-INV-001")
+    void approvalPlacesTheUnitsInAnAppendOnlyLedger() throws Exception {
+        String study = approvedStudy(protocolWithUnits(), "CH-02");     // 3 + 2 + 2 for testing, 4 reserve
+        String inventory = body(call(manager, get("/api/v1/studies/" + study + "/inventory")));
+        assertTrue(inventory.contains("\"placed\":11") && inventory.contains("\"remaining\":11")
+                && inventory.contains("\"reserveAvailable\":4") && inventory.contains("\"stillNeeded\":7")
+                && inventory.contains("\"shortfall\":0") && inventory.contains("\"fillUnitCode\":\"BLISTER\""),
+                inventory);
+        assertTrue(chunk(inventory, "\"type\":\"PLACE\"").contains("\"quantity\":11")
+                && chunk(inventory, "\"type\":\"PLACE\"").contains("\"performedBy\":\"Quinn Approver\""), inventory);
+        assertTrue(auditTrail("STUDY", UUID.fromString(study)).stream().anyMatch(a -> a.startsWith("INVENTORY_PLACE")));
+        assertEquals(404, call(managerS2, get("/api/v1/studies/" + study + "/inventory")).getResponse().getStatus());
+
+        SQLException changed = assertThrows(SQLException.class,
+                () -> ownerSql("UPDATE app.inventory_entry SET quantity = 12 WHERE study_id = '" + study + "'"));
+        assertTrue(changed.getMessage().contains("ARQ-INV-001"), changed.getMessage());
+        String pull = """
+                INSERT INTO app.inventory_entry (tenant_id, id, study_id, study_timepoint_id, entry_type, quantity,
+                                                 performed_on, performed_by, reverses_entry_id)
+                SELECT app.current_tenant(), gen_random_uuid(), t.study_id, t.id, '%s', %d, current_date, '%s', %s
+                  FROM app.study_timepoint t WHERE t.study_id = '%s' AND t.seq = 0""";
+        SQLException tooMany = assertThrows(SQLException.class,
+                () -> ownerSql(pull.formatted("PULL", -12, manager.id(), "NULL", study)));
+        assertTrue(tooMany.getMessage().contains("ARQ-INV-002"), tooMany.getMessage());
+        SQLException badReversal = assertThrows(SQLException.class, () -> ownerSql(pull.formatted("REVERSAL", 5,
+                manager.id(), "(SELECT id FROM app.inventory_entry WHERE entry_type = 'PLACE' AND study_id = '"
+                        + study + "')", study)));
+        assertTrue(badReversal.getMessage().contains("ARQ-INV-003"), badReversal.getMessage());
+
+        ownerSql(pull.formatted("PULL", -3, manager.id(), "NULL", study));
+        String after = body(call(manager, get("/api/v1/studies/" + study + "/inventory")));
+        assertTrue(after.contains("\"pulled\":3") && after.contains("\"remaining\":8")
+                && chunk(after, "\"label\":\"Initial\"").contains("\"unitsPulled\":3"), after);
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private MvcResult terminate(Actor who, String studyId, long version, @Nullable String reason) throws Exception {
@@ -461,6 +501,24 @@ class StudyIT extends PostgresIntegrationTest {
                 + (reason == null ? "" : ",\"reason\":\"" + reason + "\"") + "}");
     }
 
+
+    /** An approved accelerated protocol with units: 0, 3, 6 months with 3, 2, 2 units, 4 reserve, blisters. */
+    private String protocolWithUnits() throws Exception {
+        MvcResult created = send(manager, post("/api/v1/protocols"), """
+                {"productId":"%s","protocolNumber":"PRT-INV","name":"With units","templateCode":"ACC_40_75_6M",
+                 "specVersionId":"%s"}""".formatted(product, specVersion));
+        assertEquals(201, created.getResponse().getStatus(), body(created));
+        String version = first(FIRST_VERSION_ID, body(created));
+        ok(send(manager, put("/api/v1/protocol-versions/" + version), """
+                {"expectedVersion":0,"data":{"studyType":"ACCELERATED","conditionCode":"40C75RH","reserveUnits":4,
+                 "fillUnitCode":"BLISTER","timepoints":[{"value":0,"unit":"MONTH","unitsPlanned":3},
+                 {"value":3,"unit":"MONTH","unitsPlanned":2},{"value":6,"unit":"MONTH","unitsPlanned":2}],
+                 "tests":[{"testMethodId":"%s","at":[0,1,2]}]}}""".formatted(assay)));
+        MvcResult submitted = send(manager, post("/api/v1/protocol-versions/" + version + "/submit"),
+                "{\"expectedVersion\":1}");
+        assertTrue(body(submitted).contains("\"status\":\"APPROVED\""), body(submitted));
+        return version;
+    }
 
     private String approvedStudy(String protocolVersion, String location) throws Exception {
         LocalDate start = LocalDate.now(ZoneId.of("America/New_York")).plusDays(7);
