@@ -113,6 +113,25 @@ export const IconCalendar = (p: P) => (
   </Svg>
 );
 
+/** Pull: a sample vial lifted out of its tray, with an arrow up. */
+export const IconPull = (p: P) => (
+  <Svg name="pull" {...p}>
+    <rect className="d" x="3.5" y="15" width="17" height="5.5" rx="1.5" />
+    <rect x="3.5" y="15" width="17" height="5.5" rx="1.5" />
+    <path d="M10 13V5.5a2 2 0 0 1 4 0V13" />
+    <path d="M10 9h4" />
+    <path className="arrow" d="m17 7 1.5-2.5L20 7M18.5 4.5v6" />
+  </Svg>
+);
+
+/** Download: an arrow into a tray. */
+export const IconDownload = (p: P) => (
+  <Svg name="download" {...p}>
+    <path d="M12 4v10M8 10l4 4 4-4" />
+    <path d="M4.5 15.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3" />
+  </Svg>
+);
+
 /** Study: a stability chamber with its shelves and a thermometer. */
 export const IconStudy = (p: P) => (
   <Svg name="study" {...p}>

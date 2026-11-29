@@ -518,3 +518,35 @@ export interface SpecImpact {
   }[];
 }
 
+
+/** One pull on the work list (GET /api/v1/pulls, URS-SCH-005). */
+export interface PullItem {
+  timepointId: string;
+  studyId: string;
+  studyCode: string;
+  siteId: string;
+  siteCode: string;
+  productCode: string;
+  productName: string;
+  lotNumber: string;
+  conditionLabel: string;
+  storageLocationCode: string;
+  storageLocationLabel: string;
+  label: string;
+  pullDate: string;
+  windowFrom: string;
+  windowTo: string;
+  unitsPlanned: number;
+  state: PullState;
+  ruleApplied: string | null;
+  /** the site's calendar date now */
+  siteToday: string;
+}
+
+/** Pulls in a date range plus every overdue pull, and the site holidays in the range. */
+export interface PullCalendar {
+  from: string;
+  to: string;
+  pulls: PullItem[];
+  holidays: { siteId: string; siteCode: string; date: string }[];
+}

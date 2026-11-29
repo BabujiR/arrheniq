@@ -5,6 +5,7 @@ import { HomePage } from './pages/HomePage';
 import { ListsPage } from './pages/ListsPage';
 import { ProtocolDetailPage } from './pages/ProtocolDetailPage';
 import { ProtocolsPage } from './pages/ProtocolsPage';
+import { PullsPage } from './pages/PullsPage';
 import { SchedulingSettingsPage } from './pages/SchedulingSettingsPage';
 import { StudiesPage } from './pages/StudiesPage';
 import { StudyDetailPage } from './pages/StudyDetailPage';
@@ -130,6 +131,8 @@ const studyRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { signing?: string } => ({ signing: str(search.signing) }),
 });
 
+const pullsRoute = createRoute({ getParentRoute: () => appRoute, path: '/pulls', component: PullsPage });
+
 const schedulingSettingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/settings/scheduling',
@@ -150,6 +153,7 @@ const routeTree = rootRoute.addChildren([
     studiesRoute,
     studyLoginRoute,
     studyRoute,
+    pullsRoute,
     schedulingSettingsRoute,
     testMethodsRoute,
     listsRoute,

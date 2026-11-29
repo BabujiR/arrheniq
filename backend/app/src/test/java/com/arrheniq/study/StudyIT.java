@@ -418,6 +418,40 @@ class StudyIT extends PostgresIntegrationTest {
                 "the preview changes nothing");
     }
 
+    /**
+     * URS-SCH-005: the pull work list shows the pulls in a range across studies, every overdue pull whatever its
+     * date (first), only at the user's sites, and refuses ranges over three months.
+     */
+    @Test
+    @Requirement("URS-SCH-005")
+    void thePullListShowsPullsInRangeAndEveryOverduePullFirst() throws Exception {
+        LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
+        LocalDate start = today.minusDays(5);   // the initial pull's window (± 3 days) has passed
+        String study = all(ID, body(send(manager, post("/api/v1/studies"), loginJson(start, accelerated, "CH-02",
+                null, null)))).getFirst();
+        ok(send(manager, post("/api/v1/studies/" + study + "/submit"), "{\"expectedVersion\":0}"));
+        ok(approve(approver, study, 1));
+
+        LocalDate threeMonths = start.plusMonths(3);
+        String range = "from=" + threeMonths.minusDays(5) + "&to=" + threeMonths.plusDays(5);
+        String json = body(call(manager, get("/api/v1/pulls?" + range)));
+        assertTrue(chunk(json, "\"label\":\"0M\"").contains("\"state\":\"OVERDUE\""),
+                "overdue although outside the range: " + json);
+        assertTrue(chunk(json, "\"label\":\"3M\"").contains("\"state\":\"UPCOMING\"")
+                && chunk(json, "\"label\":\"3M\"").contains("\"storageLocationCode\":\"CH-02\""), json);
+        assertTrue(json.indexOf("\"label\":\"0M\"") < json.indexOf("\"label\":\"3M\""), "overdue first: " + json);
+        assertEquals(-1, json.indexOf("\"label\":\"6M\""), "6M is outside the range: " + json);
+
+        assertTrue(body(call(manager, get("/api/v1/pulls?" + range + "&storageLocation=CH-01")))
+                .contains("\"pulls\":[]"), "filtered by chamber");
+        assertTrue(body(call(managerS2, get("/api/v1/pulls?" + range))).contains("\"pulls\":[]"),
+                "only the user's sites");
+        assertEquals(400, call(manager, get("/api/v1/pulls?from=" + today + "&to=" + today.plusDays(94)))
+                .getResponse().getStatus(), "at most 93 days");
+        assertEquals(400, call(manager, get("/api/v1/pulls?from=" + today + "&to=" + today.minusDays(1)))
+                .getResponse().getStatus());
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private MvcResult terminate(Actor who, String studyId, long version, @Nullable String reason) throws Exception {

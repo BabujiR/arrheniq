@@ -1,5 +1,5 @@
 import { api } from './http';
-import type { SiteScheduling } from './types';
+import type { PullCalendar, SiteScheduling } from './types';
 
 export type DateRule = 'LEAVE' | 'MOVE_BEFORE' | 'MOVE_AFTER';
 
@@ -20,7 +20,13 @@ export interface PullDatePreview {
   }[];
 }
 
+export const pullKeys = {
+  range: (from: string, to: string) => ['pulls', from, to] as const,
+};
+
 export const schedulingApi = {
+  /** the pull work list (URS-SCH-005): pulls from..to (at most 93 days) and every overdue pull */
+  pulls: (from: string, to: string) => api<PullCalendar>('GET', `/api/v1/pulls?from=${from}&to=${to}`),
   settings: () => api<SiteScheduling[]>('GET', '/api/v1/scheduling-settings'),
   updateSettings: (
     siteId: string,

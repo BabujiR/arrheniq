@@ -23,11 +23,11 @@ import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useSession } from '../auth/SessionProvider';
 import { logout } from '../auth/navigation';
 import { Logo } from '../brand/Logo';
-import { IconCalendar, IconCollapse, IconExpand, IconHome, IconList, IconLogout, IconMoon, IconProduct, IconSettings, IconSpec, IconStudy, IconSun, IconTest } from '../components/icons';
+import { IconCalendar, IconCollapse, IconExpand, IconHome, IconList, IconLogout, IconMoon, IconProduct, IconPull, IconSettings, IconSpec, IconStudy, IconSun, IconTest } from '../components/icons';
 import { CopyrightLine } from './Footer';
 
 interface NavItem {
-  to: '/' | '/studies' | '/products' | '/specifications' | '/protocols' | '/test-methods' | '/lists' | '/settings/scheduling';
+  to: '/' | '/studies' | '/pulls' | '/products' | '/specifications' | '/protocols' | '/test-methods' | '/lists' | '/settings/scheduling';
   label: string;
   /** shown as a tooltip, so the menu stays compact */
   description: string;
@@ -42,6 +42,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     items: [
       { to: '/', label: 'Home', description: 'Overview and your tasks', icon: <IconHome size={20} /> },
       { to: '/studies', label: 'Studies', description: 'Lots on stability, pull schedules', icon: <IconStudy size={20} />, permission: 'study.view' },
+      { to: '/pulls', label: 'Pulls', description: 'Work list and calendar', icon: <IconPull size={20} />, permission: 'schedule.view' },
     ],
   },
   {

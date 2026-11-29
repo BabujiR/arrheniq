@@ -3,15 +3,18 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Button, Card, Group, SimpleGrid, Skeleton, Stack, Text, ThemeIcon, UnstyledButton } from '@mantine/core';
 import { keys, productsApi, protocolsApi, specificationsApi, testMethodsApi } from '../api/masterdata';
+import { pullKeys, schedulingApi } from '../api/scheduling';
 import { studiesApi, studyKeys } from '../api/studies';
-import type { Product } from '../api/types';
+import type { Product, PullItem } from '../api/types';
 import { useSession } from '../auth/SessionProvider';
 import { EmptyState } from '../components/EmptyState';
 import { formatInstant } from '../components/format';
-import { IconApproved, IconCalendar, IconCheck, IconDraft, IconHome, IconList, IconPlus, IconProduct, IconReview, IconSpec, IconStudy, IconTest } from '../components/icons';
+import { IconApproved, IconCalendar, IconCheck, IconDraft, IconHome, IconList, IconPlus, IconProduct, IconPull, IconReview, IconSpec, IconStudy, IconTest } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
 import { useCountUp } from '../components/useCountUp';
+import { addDays, weekStart } from '../scheduling/pullCalendar';
+import { formatDay, todayIso } from '../scheduling/pullDates';
 
 /** One thing on a work list: a product, a specification version or a protocol version. */
 interface WorkItem {
@@ -59,6 +62,13 @@ export function HomePage() {
     queryKey: studyKeys.list({}),
     queryFn: () => studiesApi.list({}),
     enabled: can('study.view'),
+  });
+
+  const week = weekStart(todayIso());
+  const pulls = useQuery({
+    queryKey: pullKeys.range(week, addDays(week, 6)),
+    queryFn: () => schedulingApi.pulls(week, addDays(week, 6)),
+    enabled: can('schedule.view'),
   });
 
   const all = products.data ?? [];
@@ -165,6 +175,9 @@ export function HomePage() {
           </Card>
         )}
 
+        {can('schedule.view') && <PullsThisWeek loading={pulls.isPending} pulls={pulls.data?.pulls ?? []}
+                                                 onOpen={() => void navigate({ to: '/pulls' })} />}
+
         <Card withBorder radius="md" className="arq-fade-in">
           <CardTitle icon={<IconPlus />} color="arqIndigo" title="Quick actions" />
           <Group>
@@ -218,6 +231,61 @@ function StatCard(props: { label: string; value: number; icon: ReactNode; color:
         </ThemeIcon>
       </Group>
     </Card>
+  );
+}
+
+/** This week's pulls at a glance (URS-SCH-005): overdue, due now, still to come; the next few, linked to the list. */
+function PullsThisWeek({ loading, pulls, onOpen }: { loading: boolean; pulls: PullItem[]; onOpen: () => void }) {
+  const overdue = pulls.filter((p) => p.state === 'OVERDUE').length;
+  const due = pulls.filter((p) => p.state === 'DUE').length;
+  const upcoming = pulls.filter((p) => p.state === 'UPCOMING').length;
+  return (
+    <Card withBorder radius="md" className="arq-fade-in">
+      <Group justify="space-between" align="flex-start">
+        <CardTitle icon={<IconPull />} color={overdue > 0 ? 'red' : 'teal'} title="Pulls this week" />
+        <Button variant="subtle" size="compact-sm" onClick={onOpen}>
+          Open work list
+        </Button>
+      </Group>
+      {loading ? (
+        <Skeleton h={80} />
+      ) : pulls.length === 0 ? (
+        <EmptyState icon={<IconCheck />} title="No pulls this week" hint="Nothing is due or overdue at your sites." />
+      ) : (
+        <Stack gap="xs">
+          <Group gap="lg">
+            <PullCount label="Overdue" value={overdue} color={overdue > 0 ? 'red' : 'dimmed'} />
+            <PullCount label="Due now" value={due} color={due > 0 ? 'yellow.8' : 'dimmed'} />
+            <PullCount label="Later this week" value={upcoming} color="dimmed" />
+          </Group>
+          <Stack gap={2}>
+            {pulls.slice(0, 5).map((p) => (
+              <UnstyledButton key={p.timepointId} onClick={onOpen} className="arq-card-link" p={4} style={{ borderRadius: 6 }}>
+                <Group justify="space-between" wrap="nowrap">
+                  <Text size="sm" lineClamp={1}>
+                    {formatDay(p.pullDate)} · {p.studyCode} {p.label} · {p.productCode} lot {p.lotNumber} · {p.storageLocationCode}
+                  </Text>
+                  <StatusBadge status={p.state} />
+                </Group>
+              </UnstyledButton>
+            ))}
+          </Stack>
+        </Stack>
+      )}
+    </Card>
+  );
+}
+
+function PullCount({ label, value, color }: { label: string; value: number; color: string }) {
+  return (
+    <div>
+      <Text fz={22} fw={700} c={color} lh={1.1}>
+        {value}
+      </Text>
+      <Text size="xs" c="dimmed">
+        {label}
+      </Text>
+    </div>
   );
 }
 
