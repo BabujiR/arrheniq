@@ -1,8 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
-import { Alert, Card, Center, Group, Loader, SimpleGrid, Stack, Table, Text, ThemeIcon, Title, Tooltip } from '@mantine/core';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert, Button, Card, Center, Group, Loader, SimpleGrid, Stack, Table, Text, ThemeIcon, Title, Tooltip } from '@mantine/core';
 import { studiesApi, studyKeys } from '../api/studies';
 import type { InventoryEntryType, StudyInventory } from '../api/types';
 import { formatInstant } from '../components/format';
+import { notifyError, notifySuccess } from '../components/notify';
+import { ReasonModal } from '../components/ReasonModal';
 import { IconArchive } from '../components/icons';
 import { formatDay } from './pullDates';
 
@@ -25,8 +28,24 @@ function signed(n: number): string {
  * A study's units (URS-INV-001): what was placed, what came out and what's left, and the ledger behind it. The
  * ledger is never changed: a mistake is undone by a reversal entry that stays next to the original (URS-INV-005).
  */
-export function InventoryCard({ studyId }: { studyId: string }) {
+export function InventoryCard({ studyId, canReverse }: { studyId: string; canReverse: boolean }) {
+  const queryClient = useQueryClient();
   const inventory = useQuery({ queryKey: studyKeys.inventory(studyId), queryFn: () => studiesApi.inventory(studyId) });
+  const [reversing, setReversing] = useState<Entry | null>(null);
+  const reverse = useMutation({
+    mutationFn: ({ entry, reason }: { entry: Entry; reason: string }) => studiesApi.reverseEntry(entry.id, reason),
+    onSuccess: (next, { entry }) => {
+      queryClient.setQueryData(studyKeys.inventory(studyId), next);
+      // a reversed pull puts its time point back on the schedule and the work list
+      void queryClient.invalidateQueries({ queryKey: studyKeys.schedule(studyId) });
+      void queryClient.invalidateQueries({ queryKey: studyKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ['pulls'] });
+      void queryClient.invalidateQueries({ queryKey: ['audit-history'] });
+      setReversing(null);
+      notifySuccess(`${TYPE_LABELS[entry.type]}${entry.timepointLabel ? ` (${entry.timepointLabel})` : ''} reversed`);
+    },
+    onError: notifyError,
+  });
   const data = inventory.data;
   const unit = data?.fillUnitCode ? ` ${data.fillUnitCode.toLowerCase()}` : '';
 
@@ -69,9 +88,22 @@ export function InventoryCard({ studyId }: { studyId: string }) {
               </Text>
             </Alert>
           )}
-          <Ledger data={data} />
+          <Ledger data={data} onReverse={canReverse ? setReversing : undefined} />
         </Stack>
       )}
+      <ReasonModal
+        opened={reversing !== null}
+        title={`Reverse: ${reversing ? TYPE_LABELS[reversing.type] : ''}${reversing?.timepointLabel ? ` (${reversing.timepointLabel})` : ''}`}
+        description={
+          reversing?.type === 'PULL'
+            ? 'A reversal entry gives the units back; the original pull stays in the ledger. The time point goes back to scheduled and can be pulled again.'
+            : 'A reversal entry gives the units back; the original entry stays in the ledger.'
+        }
+        confirmLabel="Reverse"
+        busy={reverse.isPending}
+        onCancel={() => setReversing(null)}
+        onConfirm={(reason) => reversing && reverse.mutate({ entry: reversing, reason })}
+      />
     </Card>
   );
 }
@@ -104,7 +136,10 @@ function Balances({ data, unit }: { data: StudyInventory; unit: string }) {
   );
 }
 
-function Ledger({ data }: { data: StudyInventory }) {
+type Entry = StudyInventory['entries'][number];
+const REVERSIBLE: InventoryEntryType[] = ['PULL', 'EXTRA_PULL', 'DESTROY'];
+
+function Ledger({ data, onReverse }: { data: StudyInventory; onReverse?: (e: Entry) => void }) {
   return (
     <Table verticalSpacing={4} striped>
       <Table.Thead>
@@ -115,6 +150,7 @@ function Ledger({ data }: { data: StudyInventory }) {
           <Table.Th ta="right">Units</Table.Th>
           <Table.Th>By</Table.Th>
           <Table.Th>Comment</Table.Th>
+          {onReverse && <Table.Th />}
         </Table.Tr>
       </Table.Thead>
       <Table.Tbody>
@@ -155,6 +191,15 @@ function Ledger({ data }: { data: StudyInventory }) {
                 {[e.comment, e.method, e.scannedLabel && `scanned ${e.scannedLabel}`].filter(Boolean).join(' · ') || '—'}
               </Text>
             </Table.Td>
+            {onReverse && (
+              <Table.Td>
+                {REVERSIBLE.includes(e.type) && !e.reversedBy && (
+                  <Button size="compact-xs" variant="subtle" color="red" onClick={() => onReverse(e)}>
+                    Reverse
+                  </Button>
+                )}
+              </Table.Td>
+            )}
           </Table.Tr>
         ))}
       </Table.Tbody>

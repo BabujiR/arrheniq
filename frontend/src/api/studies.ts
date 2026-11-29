@@ -45,6 +45,12 @@ export const studiesApi = {
   schedule: (id: string) => api<StudySchedule>('GET', `/api/v1/studies/${id}/schedule`),
   /** units placed, pulled, destroyed and left, and the ledger behind them (URS-INV-001) */
   inventory: (id: string) => api<StudyInventory>('GET', `/api/v1/studies/${id}/inventory`),
+  /** more units for a pulled time point, from the reserve (URS-INV-003) */
+  extraPull: (timepointId: string, input: { units: number; pulledOn: string; comment: string }) =>
+    api<StudyInventory>('POST', `/api/v1/study-timepoints/${timepointId}/extra-pull`, input),
+  /** undoes one pull, extra pull or destruction with a reversal entry (URS-INV-005) */
+  reverseEntry: (entryId: string, reason: string) =>
+    api<StudyInventory>('POST', `/api/v1/inventory-entries/${entryId}/reverse`, { reason }),
   addTimepoint: (
     studyId: string,
     input: { value: number; unit: string; label?: string; unitsPlanned: number; reason: string },

@@ -560,6 +560,56 @@ class StudyIT extends PostgresIntegrationTest {
         assertTrue(body(call(manager, get("/api/v1/studies/" + study + "/inventory"))).contains("\"pulled\":3"));
     }
 
+    /**
+     * URS-INV-003/005: an extra pull needs the setting, a comment and reserve left; a pull is undone by a reversal
+     * entry (the original stays), which puts the time point back to SCHEDULED so it can be pulled again.
+     */
+    @Test
+    @Requirement({"URS-INV-003", "URS-INV-005"})
+    void extraPullsComeFromTheReserveAndAReversedPullCanBePulledAgain() throws Exception {
+        LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
+        String study = approvedStudy(protocolWithUnits(), "CH-02", today.minusDays(1));   // 11 = 7 + 4 reserve
+        String initial = timepoint(study, "Initial");
+        ok(pull(manager, today, initial, 0, null, null, null));
+
+        assertError(extra(manager, initial, 2, "Retest of assay"), "EXTRAS_NOT_ALLOWED");
+        ownerSql("UPDATE app.tenant_setting SET value = 'true' WHERE setting_key = 'inventory.extras_allowed'");
+        assertError(extra(manager, initial, 2, null), "REQUIRED");
+        assertError(extra(manager, initial, 5, "Retest of assay"), "NOT_ENOUGH_RESERVE");
+        assertError(extra(manager, timepoint(study, "3M"), 1, "Retest of assay"), "NOT_PULLED");
+        assertEquals(403, extra(approver, initial, 1, "Retest of assay").getResponse().getStatus());
+        MvcResult extra = extra(manager, initial, 2, "Retest of assay");
+        assertEquals(200, extra.getResponse().getStatus(), body(extra));
+        String inv = body(extra);
+        assertTrue(inv.contains("\"extraPulled\":2") && inv.contains("\"reserveAvailable\":2")
+                && inv.contains("\"remaining\":6"), inv);
+
+        String pullEntry = first(ID, chunk(inv, "\"type\":\"PULL\""));
+        String placeEntry = first(ID, chunk(inv, "\"type\":\"PLACE\""));
+        assertEquals(403, reverse(approver, pullEntry, "Wrong study pulled").getResponse().getStatus());
+        assertError(reverse(manager, pullEntry, null), "REQUIRED");
+        assertEquals(409, reverse(manager, placeEntry, "Wrong study").getResponse().getStatus(),
+                "the placement can't be reversed");
+        MvcResult reversed = reverse(manager, pullEntry, "Wrong study pulled");
+        assertEquals(200, reversed.getResponse().getStatus(), body(reversed));
+        assertTrue(body(reversed).contains("\"pulled\":0") && body(reversed).contains("\"remaining\":9")
+                && chunk(body(reversed), "\"type\":\"PULL\"").contains("\"reversedBy\":\"")
+                && chunk(body(reversed), "\"type\":\"REVERSAL\"").contains("\"comment\":\"Wrong study pulled\""),
+                body(reversed));
+        assertEquals(409, reverse(manager, pullEntry, "Again").getResponse().getStatus(), "only once");
+        String tp = chunk(body(call(manager, get("/api/v1/studies/" + study + "/schedule"))), "\"label\":\"Initial\"");
+        assertTrue(tp.contains("\"status\":\"SCHEDULED\"") && tp.contains("\"pulledOn\":null")
+                && tp.contains("\"version\":2"), tp);
+
+        ok(pull(manager, today, initial, 2, null, null, null));
+        String after = body(call(manager, get("/api/v1/studies/" + study + "/inventory")));
+        assertTrue(after.contains("\"pulled\":3") && after.contains("\"extraPulled\":2")
+                && after.contains("\"remaining\":6"), after);
+        List<String> trail = auditTrail("STUDY", UUID.fromString(study));
+        assertTrue(trail.stream().anyMatch(a -> a.startsWith("EXTRA_PULL"))
+                && trail.stream().anyMatch(a -> a.startsWith("REVERSAL") && a.contains("SCHEDULED")), trail.toString());
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private MvcResult terminate(Actor who, String studyId, long version, @Nullable String reason) throws Exception {
@@ -583,6 +633,16 @@ class StudyIT extends PostgresIntegrationTest {
                 + (scanned == null ? "" : ",\"scannedLabel\":\"" + scanned + "\"") + "}";
         return send(who, post("/api/v1/pulls/record"), "{\"pulledOn\":\"" + on + "\",\"items\":[" + item + "]"
                 + (comment == null ? "" : ",\"comment\":\"" + comment + "\"") + "}");
+    }
+
+    private MvcResult extra(Actor who, String timepoint, int units, @Nullable String comment) throws Exception {
+        return send(who, post("/api/v1/study-timepoints/" + timepoint + "/extra-pull"), "{\"units\":" + units
+                + (comment == null ? "" : ",\"comment\":\"" + comment + "\"") + "}");
+    }
+
+    private MvcResult reverse(Actor who, String entry, @Nullable String reason) throws Exception {
+        return send(who, post("/api/v1/inventory-entries/" + entry + "/reverse"),
+                reason == null ? "{}" : "{\"reason\":\"" + reason + "\"}");
     }
 
     private static void assertError(MvcResult r, String code) throws Exception {

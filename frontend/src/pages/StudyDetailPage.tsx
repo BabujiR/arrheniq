@@ -37,6 +37,7 @@ import { IconCalendar, IconEdit, IconPlus, IconReject, IconSend, IconSignature, 
 import { notifyError, notifySuccess } from '../components/notify';
 import { ReasonModal } from '../components/ReasonModal';
 import { StatusBadge } from '../components/StatusBadge';
+import { ExtraPullModal, type ExtraPullTarget } from '../scheduling/ExtraPullModal';
 import { InventoryCard } from '../scheduling/InventoryCard';
 import { PullModal } from '../scheduling/PullModal';
 import type { PullTarget } from '../scheduling/pullCalendar';
@@ -341,13 +342,16 @@ export function StudyDetailPage() {
               ? can('schedule.view') && (
                   <ScheduleCard studyId={s.id} studyCode={s.studyCode} data={schedule.data}
                                 canChange={s.status === 'APPROVED' && can('schedule.change_date')}
-                                canPull={s.status === 'APPROVED' && can('pull.perform')} />
+                                canPull={s.status === 'APPROVED' && can('pull.perform')}
+                                canExtra={s.status === 'APPROVED' && can('pull.extra')} />
                 )
               : can('masterdata.view') && (
                   <PullDatePreviewCard versionId={s.protocolVersionId} revision={d.version} fixedDate={s.onStabilityDate} />
                 )}
 
-            {(approved || s.status === 'TERMINATED') && can('schedule.view') && <InventoryCard studyId={s.id} />}
+            {(approved || s.status === 'TERMINATED') && can('schedule.view') && (
+              <InventoryCard studyId={s.id} canReverse={can('pull.reverse')} />
+            )}
 
             <Card withBorder radius="md" className="arq-fade-in">
               <Group gap="xs" mb="sm">
@@ -497,16 +501,19 @@ function ScheduleCard({
   data,
   canChange,
   canPull,
+  canExtra,
 }: {
   studyId: string;
   studyCode: string;
   data?: StudySchedule;
   canChange: boolean;
   canPull: boolean;
+  canExtra: boolean;
 }) {
+  const [extra, setExtra] = useState<ExtraPullTarget | null>(null);
   const queryClient = useQueryClient();
   const [pulling, setPulling] = useState<PullTarget[]>([]);
-  const actions = canChange || canPull;
+  const actions = canChange || canPull || canExtra;
   const [moving, setMoving] = useState<StudyTimepoint | null>(null);
   const [cancelling, setCancelling] = useState<StudyTimepoint | null>(null);
   const [adding, setAdding] = useState(false);
@@ -620,6 +627,15 @@ function ScheduleCard({
                 </Table.Td>
                 {actions && (
                   <Table.Td>
+                    {canExtra && t.status === 'PULLED' && t.pulledOn && (
+                      <Group justify="flex-end">
+                        <Button size="compact-xs" variant="subtle"
+                                onClick={() => setExtra({ timepointId: t.id, studyId, studyCode, label: t.label,
+                                  pulledOn: t.pulledOn! })}>
+                          Extra pull
+                        </Button>
+                      </Group>
+                    )}
                     {t.status === 'SCHEDULED' && (
                       <Group gap={4} wrap="nowrap" justify="flex-end">
                         {canPull && t.unitsPlanned > 0 && (
@@ -651,6 +667,7 @@ function ScheduleCard({
       )}
 
       <PullModal targets={pulling} today={data?.today} onClose={() => setPulling([])} />
+      <ExtraPullModal target={extra} today={data?.today} onClose={() => setExtra(null)} />
       <ChangePullDate timepoint={moving} today={data?.today} onClose={() => setMoving(null)}
                       onDone={(next, tp) => {
                         setMoving(null);
