@@ -32,10 +32,10 @@ import java.util.UUID;
  *   <li>PULL_DUE: a scheduled pull is due within {@code notify.days_before_pull} days or its window is open;</li>
  *   <li>PULL_OVERDUE: the window has passed and the pull wasn't recorded (back-entered pulls excepted);</li>
  *   <li>TESTING_NOT_STARTED / TESTING_NOT_COMPLETED: {@code notify.days_after_pull_not_started} /
- *       {@code ..._not_completed} days after the pull / the start of testing. They need results (S4), so they are
- *       off until {@code arrheniq.notifications.testing-reminders} is switched on.</li>
+ *       {@code ..._not_completed} days after the pull / the start of testing, to the users who enter results there
+ *       (off with {@code arrheniq.notifications.testing-reminders=false}).</li>
  * </ul>
- * Each reminder goes to every active user with {@code pull.perform} at the site, once per time point and pull date
+ * Pull reminders go to every active user with {@code pull.perform} at the site, once per time point and pull date
  * (a date moved by hand reminds again). Then the email summaries are sent. Each tenant runs in its own transaction
  * under a transaction-scoped advisory lock, so several instances never remind twice. {@code asOf} replaces today
  * (every site's date) for tests and back-filling.
@@ -60,7 +60,7 @@ public class PullReminders {
 
     PullReminders(JdbcClient jdbc, PlatformTransactionManager txManager, Notifications notifications,
                   NotificationMailer mailer,
-                  @Value("${arrheniq.notifications.testing-reminders:false}") boolean testingReminders) {
+                  @Value("${arrheniq.notifications.testing-reminders:true}") boolean testingReminders) {
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(txManager);
         this.notifications = notifications;
@@ -123,7 +123,7 @@ public class PullReminders {
                     rs.getInt("window_days_before"), rs.getInt("window_days_after"), rs.getBoolean("back_entered"),
                     rs.getObject("pulled_on", LocalDate.class), rs.getObject("testing_started_on", LocalDate.class)))
             .list();
-        Map<UUID, List<UUID>> recipients = new HashMap<>();
+        Map<String, List<UUID>> recipients = new HashMap<>();
         Map<String, Integer> settings = new HashMap<>();
         int raised = 0;
         for (Candidate c : candidates) {
@@ -132,7 +132,10 @@ public class PullReminders {
             if (notice == null) {
                 continue;
             }
-            for (UUID user : recipients.computeIfAbsent(c.siteId(), this::pullers)) {
+            // pull reminders to who pulls, testing reminders to who enters results
+            String permission = notice.kind().startsWith("PULL_") ? "pull.perform" : "result.enter";
+            for (UUID user : recipients.computeIfAbsent(c.siteId() + "/" + permission,
+                    _ -> holders(c.siteId(), permission))) {
                 if (notifications.raise(notice.to(user))) {
                     raised++;
                 }
@@ -192,19 +195,19 @@ public class PullReminders {
         }
     }
 
-    /** Active users with {@code pull.perform} at the site (a role for all sites counts). */
-    private List<UUID> pullers(UUID siteId) {
+    /** Active users with the permission at the site (a role for all sites counts). */
+    private List<UUID> holders(UUID siteId, String permission) {
         return new ArrayList<>(jdbc.sql("""
                 SELECT DISTINCT u.id
                   FROM app.app_user u
                   JOIN app.user_site_role r ON r.tenant_id = u.tenant_id AND r.user_id = u.id AND r.deleted_at IS NULL
                   JOIN app.role_permission rp ON rp.tenant_id = r.tenant_id AND rp.role_id = r.role_id
-                                             AND rp.deleted_at IS NULL AND rp.permission = 'pull.perform'
+                                             AND rp.deleted_at IS NULL AND rp.permission = ?
                  WHERE u.deleted_at IS NULL AND u.status <> 'DEACTIVATED'
                    AND (r.site_id IS NULL OR r.site_id = ?)
                    AND r.valid_from <= current_date AND (r.valid_to IS NULL OR r.valid_to >= current_date)
                 """)
-            .param(siteId)
+            .params(permission, siteId)
             .query((rs, _) -> Objects.requireNonNull(rs.getObject(1, UUID.class)))
             .list());
     }

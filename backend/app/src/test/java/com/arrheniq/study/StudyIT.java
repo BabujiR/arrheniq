@@ -753,6 +753,52 @@ class StudyIT extends PostgresIntegrationTest {
         assertTrue(body(send(manager, post("/api/v1/notifications/read-all"), "{}")).contains("\"unread\":0"));
     }
 
+    /**
+     * URS-RES-001, URS-SCH-007: approval plans the tests of each time point from the protocol matrix; pulled time
+     * points wait on the testing work list (and remind the analysts), and an analyst starts testing on a date
+     * between the pull and today; a pull in testing can't be reversed.
+     */
+    @Test
+    @Requirement({"URS-RES-001", "URS-SCH-007", "URS-SCH-006"})
+    void pulledSamplesGoIntoTestingWithTheirPlannedTests() throws Exception {
+        Actor analyst = actor("ana", "Ann Analyst", List.of(role("ANALYST", "S1")));
+        LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
+        String study = approvedStudy(protocolWithUnits(), "CH-02", today.minusDays(1));
+        String code = first(STUDY_CODE, body(call(manager, get("/api/v1/studies/" + study))));
+        String initial = timepoint(study, "Initial");
+        ok(pull(manager, today, initial, 0, null, null, null));
+
+        String list = body(call(analyst, get("/api/v1/testing")));
+        String row = chunk(list, "\"label\":\"Initial\"");
+        assertTrue(row.contains("\"status\":\"PULLED\"") && row.contains("\"testsPlanned\":1")
+                && row.contains("\"testsEntered\":0") && row.contains("\"version\":1"), list);
+        assertEquals("[]", body(call(managerS2, get("/api/v1/testing"))), "other site");
+
+        reminders.run(tenant, today.plusDays(2));                 // one day after the pull, testing hasn't started
+        assertTrue(body(call(analyst, get("/api/v1/notifications"))).contains("Testing not started: " + code
+                + " Initial"));
+        assertTrue(!body(call(manager, get("/api/v1/notifications"))).contains("Testing not started"),
+                "testing reminders go to who enters results");
+
+        assertEquals(403, startTesting(manager, today, initial, 1).getResponse().getStatus(), "managers don't test");
+        assertError(startTesting(analyst, today.minusDays(2), initial, 1), "BEFORE_PULL");
+        assertError(startTesting(analyst, today.plusDays(1), initial, 1), "IN_THE_FUTURE");
+        MvcResult started = startTesting(analyst, today, initial, 1);
+        assertEquals(200, started.getResponse().getStatus(), body(started));
+        assertTrue(chunk(body(started), "\"label\":\"Initial\"").contains("\"status\":\"IN_TESTING\"")
+                && body(started).contains("\"testingStartedBy\":\"Ann Analyst\""), body(started));
+        assertEquals(409, startTesting(analyst, today, initial, 2).getResponse().getStatus(), "already in testing");
+        assertTrue(chunk(body(call(manager, get("/api/v1/studies/" + study + "/schedule"))), "\"label\":\"Initial\"")
+                .contains("\"status\":\"IN_TESTING\""));
+
+        String inventory = body(call(manager, get("/api/v1/studies/" + study + "/inventory")));
+        assertError(reverse(manager, first(ID, chunk(inventory, "\"type\":\"PULL\"")), "Wrong sample"),
+                "TESTING_STARTED");
+        List<String> trail = auditTrail("STUDY", UUID.fromString(study));
+        assertTrue(trail.stream().anyMatch(a -> a.startsWith("RESULTS_PLANNED"))
+                && trail.stream().anyMatch(a -> a.startsWith("TESTING_START")), trail.toString());
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private MvcResult terminate(Actor who, String studyId, long version, @Nullable String reason) throws Exception {
@@ -792,6 +838,11 @@ class StudyIT extends PostgresIntegrationTest {
         return send(manager, post("/api/v1/studies/" + study + "/destroy"), """
                 {"expectedVersion":%d,"units":%d,"method":"Incineration","witnessUserId":"%s",
                  "comment":"Surplus units"}""".formatted(version, units, witness));
+    }
+
+    private MvcResult startTesting(Actor who, LocalDate on, String timepoint, long version) throws Exception {
+        return send(who, post("/api/v1/testing/start"), "{\"startedOn\":\"" + on + "\",\"items\":[{\"timepointId\":\""
+                + timepoint + "\",\"expectedVersion\":" + version + "}]}");
     }
 
     private static void assertError(MvcResult r, String code) throws Exception {

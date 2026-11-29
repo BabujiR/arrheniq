@@ -28,7 +28,7 @@ import { CopyrightLine } from './Footer';
 import { NotificationBell } from './NotificationBell';
 
 interface NavItem {
-  to: '/' | '/studies' | '/pulls' | '/products' | '/specifications' | '/protocols' | '/test-methods' | '/lists' | '/settings/scheduling';
+  to: '/' | '/studies' | '/pulls' | '/testing' | '/products' | '/specifications' | '/protocols' | '/test-methods' | '/lists' | '/settings/scheduling';
   label: string;
   /** shown as a tooltip, so the menu stays compact */
   description: string;
@@ -44,6 +44,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { to: '/', label: 'Home', description: 'Overview and your tasks', icon: <IconHome size={20} /> },
       { to: '/studies', label: 'Studies', description: 'Lots on stability, pull schedules', icon: <IconStudy size={20} />, permission: 'study.view' },
       { to: '/pulls', label: 'Pulls', description: 'Work list and calendar', icon: <IconPull size={20} />, permission: 'schedule.view' },
+      { to: '/testing', label: 'Testing', description: 'Pulled samples to test', icon: <IconTest size={20} />, permission: 'result.view' },
     ],
   },
   {

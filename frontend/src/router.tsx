@@ -7,6 +7,7 @@ import { ListsPage } from './pages/ListsPage';
 import { ProtocolDetailPage } from './pages/ProtocolDetailPage';
 import { ProtocolsPage } from './pages/ProtocolsPage';
 import { PullsPage } from './pages/PullsPage';
+import { TestingPage } from './pages/TestingPage';
 import { SchedulingSettingsPage } from './pages/SchedulingSettingsPage';
 import { StudiesPage } from './pages/StudiesPage';
 import { StudyDetailPage } from './pages/StudyDetailPage';
@@ -139,6 +140,7 @@ const destructionFormRoute = createRoute({
 });
 
 const pullsRoute = createRoute({ getParentRoute: () => appRoute, path: '/pulls', component: PullsPage });
+const testingRoute = createRoute({ getParentRoute: () => appRoute, path: '/testing', component: TestingPage });
 
 const schedulingSettingsRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -162,6 +164,7 @@ const routeTree = rootRoute.addChildren([
     studyRoute,
     destructionFormRoute,
     pullsRoute,
+    testingRoute,
     schedulingSettingsRoute,
     testMethodsRoute,
     listsRoute,

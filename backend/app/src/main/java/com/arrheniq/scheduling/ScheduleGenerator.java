@@ -9,6 +9,7 @@ import com.arrheniq.kernel.security.CurrentUser;
 import com.arrheniq.kernel.security.CurrentUserHolder;
 import com.arrheniq.study.StudyApproved;
 import com.arrheniq.study.StudyTerminated;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -37,12 +38,15 @@ class ScheduleGenerator {
     private final SchedulePlanner planner;
     private final SchedulingSettings settings;
     private final AuditService audit;
+    private final ApplicationEventPublisher events;
 
-    ScheduleGenerator(JdbcClient jdbc, SchedulePlanner planner, SchedulingSettings settings, AuditService audit) {
+    ScheduleGenerator(JdbcClient jdbc, SchedulePlanner planner, SchedulingSettings settings, AuditService audit,
+                      ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.planner = planner;
         this.settings = settings;
         this.audit = audit;
+        this.events = events;
     }
 
     @EventListener
@@ -84,6 +88,7 @@ class ScheduleGenerator {
         audit.record(new AuditActor(me.userId(), me.displayName(), AuditActor.Type.USER),
                 new AuditEventDraft("SCHEDULE_GENERATE", "STUDY", study.studyId(), null, study.studyCode(),
                         study.siteId(), changes, null, null, null));
+        events.publishEvent(new ScheduleChanged(study.studyId()));
     }
 
     @EventListener

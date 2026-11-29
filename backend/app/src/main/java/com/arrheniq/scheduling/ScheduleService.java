@@ -14,6 +14,7 @@ import com.arrheniq.study.StudyDetails;
 import com.arrheniq.study.StudyService;
 import com.arrheniq.study.StudySummary;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -76,14 +77,16 @@ public class ScheduleService {
     private final SchedulingSettings settings;
     private final AuditService audit;
     private final Access access;
+    private final ApplicationEventPublisher events;
 
     ScheduleService(JdbcClient jdbc, StudyService studies, SchedulingSettings settings, AuditService audit,
-                    Access access) {
+                    Access access, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.studies = studies;
         this.settings = settings;
         this.audit = audit;
         this.access = access;
+        this.events = events;
     }
 
     @RequirePermission("schedule.view")
@@ -223,6 +226,7 @@ public class ScheduleService {
                     date.calculatedDate(), date.scheduledDate(), date.ruleApplied(), window, window, units, why))
             .update();
         renumber(studyId);
+        events.publishEvent(new ScheduleChanged(studyId));
         return schedule(studyId);
     }
 
