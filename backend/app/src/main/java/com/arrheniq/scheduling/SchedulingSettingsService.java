@@ -19,7 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -108,13 +110,14 @@ public class SchedulingSettingsService {
 
         SiteScheduling before = view(site);
         List<FieldChange> changes = new ArrayList<>();
-        setIfChanged(changes, site.id(), SchedulingSettings.SATURDAY, before.saturdayRule().name(),
+        Map<String, String> writes = new LinkedHashMap<>();     // setting key → JSON value
+        changed(changes, writes, SchedulingSettings.SATURDAY, before.saturdayRule().name(),
                 Objects.requireNonNull(saturday).name(), true);
-        setIfChanged(changes, site.id(), SchedulingSettings.SUNDAY, before.sundayRule().name(),
+        changed(changes, writes, SchedulingSettings.SUNDAY, before.sundayRule().name(),
                 Objects.requireNonNull(sunday).name(), true);
-        setIfChanged(changes, site.id(), SchedulingSettings.HOLIDAY, before.holidayRule().name(),
+        changed(changes, writes, SchedulingSettings.HOLIDAY, before.holidayRule().name(),
                 Objects.requireNonNull(holiday).name(), true);
-        setIfChanged(changes, site.id(), SchedulingSettings.WINDOW, String.valueOf(before.pullWindowDays()),
+        changed(changes, writes, SchedulingSettings.WINDOW, String.valueOf(before.pullWindowDays()),
                 String.valueOf(window), false);
         String oldCalendar = before.holidays().stream().map(LocalDate::toString).collect(Collectors.joining(" "));
         String newCalendar = holidays.stream().map(LocalDate::toString).collect(Collectors.joining(" "));
@@ -124,11 +127,13 @@ public class SchedulingSettingsService {
         if (changes.isEmpty()) {
             return before;
         }
+        // the audit context comes first: GxP tables refuse writes without it (require_audit_context)
         audit.open("scheduling.settings");
         CurrentUser me = CurrentUserHolder.require();
         audit.record(new AuditActor(me.userId(), me.displayName(), AuditActor.Type.USER),
                 new AuditEventDraft("UPDATE", "SITE", site.id(), site.version() + 1, site.code(), site.id(), changes,
                         null, reason, null));
+        writes.forEach((key, json) -> write(site.id(), key, json));
         String json = holidays.stream().map(d -> "\"" + d + "\"").collect(Collectors.joining(",", "[", "]"));
         int n = jdbc.sql("""
                 UPDATE app.site SET holiday_calendar = CAST(? AS jsonb), version = version + 1,
@@ -143,14 +148,17 @@ public class SchedulingSettingsService {
         return view(sites().stream().filter(s -> s.id().equals(siteId)).findFirst().orElseThrow());
     }
 
-    /** Writes the site's own value for a setting when it differs from the effective one. */
-    private void setIfChanged(List<FieldChange> changes, UUID siteId, String key, String before, String after,
-                              boolean text) {
-        if (before.equals(after)) {
-            return;
+    /** Notes a setting whose new value differs from the effective one; it becomes the site's own value. */
+    private static void changed(List<FieldChange> changes, Map<String, String> writes, String key, String before,
+                                String after, boolean text) {
+        if (!before.equals(after)) {
+            changes.add(new FieldChange(key, before, after));
+            writes.put(key, text ? "\"" + after + "\"" : after);
         }
-        changes.add(new FieldChange(key, before, after));
-        String json = text ? "\"" + after + "\"" : after;
+    }
+
+    /** Writes the site's own value for a setting (updates its row, or adds one). */
+    private void write(UUID siteId, String key, String json) {
         UUID me = CurrentUserHolder.require().userId();
         int n = jdbc.sql("""
                 UPDATE app.tenant_setting SET value = CAST(? AS jsonb), version = version + 1,
