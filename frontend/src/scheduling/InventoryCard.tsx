@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { Alert, Anchor, Button, Card, Center, Group, Loader, SimpleGrid, Stack, Table, Text, ThemeIcon, Title, Tooltip } from '@mantine/core';
 import { studiesApi, studyKeys } from '../api/studies';
 import type { InventoryEntryType, StudyInventory } from '../api/types';
@@ -202,6 +202,7 @@ function Ledger({
   onReverse?: (e: Entry) => void;
   onWitness: (entryId: string) => void;
 }) {
+  const navigate = useNavigate();
   return (
     <Table verticalSpacing={4} striped>
       <Table.Thead>
@@ -234,8 +235,9 @@ function Ledger({
                 </Text>
               )}
               {e.type === 'DESTROY' && (
-                <Anchor component={Link} size="xs" to="/studies/$studyId/destruction/$entryId"
-                        params={{ studyId, entryId: e.id }}>
+                <Anchor size="xs"
+                        onClick={() => void navigate({ to: '/studies/$studyId/destruction/$entryId',
+                          params: { studyId, entryId: e.id } })}>
                   Destruction form
                 </Anchor>
               )}

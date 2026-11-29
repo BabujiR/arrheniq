@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
+import { useNavigate, useParams } from '@tanstack/react-router';
 import { Alert, Anchor, Badge, Button, Center, Divider, Group, Loader, Paper, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
 import { studiesApi, studyKeys } from '../api/studies';
 import { useSession } from '../auth/SessionProvider';
@@ -20,6 +20,7 @@ const PRINT_CSS = `@media print {
 export function DestructionFormPage() {
   const { studyId, entryId } = useParams({ strict: false }) as { studyId: string; entryId: string };
   const { me } = useSession();
+  const navigate = useNavigate();
   const details = useQuery({ queryKey: studyKeys.study(studyId), queryFn: () => studiesApi.get(studyId) });
   const inventory = useQuery({ queryKey: studyKeys.inventory(studyId), queryFn: () => studiesApi.inventory(studyId) });
 
@@ -43,7 +44,7 @@ export function DestructionFormPage() {
     <Stack maw={820}>
       <style>{PRINT_CSS}</style>
       <Group justify="space-between" className="arq-no-print">
-        <Anchor component={Link} to="/studies/$studyId" params={{ studyId }} size="sm">
+        <Anchor size="sm" onClick={() => void navigate({ to: '/studies/$studyId', params: { studyId } })}>
           ← Study {s.studyCode}
         </Anchor>
         <Button variant="default" onClick={() => window.print()}>
