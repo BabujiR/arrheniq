@@ -403,9 +403,12 @@ export interface StudyDetails {
   approval: ApprovalProgress;
   createdAt: string;
   updatedAt: string | null;
+  /** URS-STU-007: pastPullDates is filled for studies not yet approved; non-empty means attestation is needed */
+  backEntry: { attested: boolean; reason: string | null; attestedBy: string | null; attestedAt: string | null; pastPullDates: string[] };
+  termination: { reason: string; at: string } | null;
 }
 
-export type PullState = 'UPCOMING' | 'DUE' | 'OVERDUE' | 'PULLED' | 'IN_TESTING' | 'COMPLETED' | 'TERMINATED' | 'CANCELLED';
+export type PullState = 'UPCOMING' | 'DUE' | 'OVERDUE' | 'BACK_ENTRY' | 'PULLED' | 'IN_TESTING' | 'COMPLETED' | 'TERMINATED' | 'CANCELLED';
 
 export interface StudyTimepoint {
   id: string;
@@ -428,6 +431,8 @@ export interface StudyTimepoint {
   statusReason: string | null;
   /** false for a time point added to this study only */
   fromProtocol: boolean;
+  /** already past when the study was entered (attested back-entry) */
+  backEntered: boolean;
 }
 
 export interface StudySchedule {
@@ -466,6 +471,8 @@ export interface StudyLoginInput {
   proprietaryStudyId: string | null;
   notes: string | null;
   conditions: { protocolVersionId: string; storageLocationCode: string | null }[];
+  /** the study this login was copied from (recorded in the audit trail) */
+  copiedFromStudyId: string | null;
 }
 
 export interface StudyUpdateInput {

@@ -44,28 +44,28 @@ public class ScheduleService {
     private record Tp(UUID id, long version, int seq, String label, long value, String unit,
                       LocalDate calculatedDate, LocalDate pullDate, @Nullable String ruleApplied, int windowBefore,
                       int windowAfter, int unitsPlanned, String status, @Nullable String statusReason,
-                      boolean fromProtocol) {
+                      boolean fromProtocol, boolean backEntered) {
 
         StudyTimepointView view(LocalDate today) {
             LocalDate from = pullDate.minusDays(windowBefore);
             LocalDate to = pullDate.plusDays(windowAfter);
             return new StudyTimepointView(id, version, seq, label, value, unit, calculatedDate, pullDate, ruleApplied,
-                    from, to, unitsPlanned, status, PullState.of(status, from, to, today), statusReason,
-                    fromProtocol);
+                    from, to, unitsPlanned, status, PullState.of(status, from, to, today, backEntered), statusReason,
+                    fromProtocol, backEntered);
         }
     }
 
     private static final String TP_COLUMNS = """
             id, version, seq, COALESCE(label, '') AS label, value, unit, calculated_date, scheduled_date,
             date_rule_applied, window_days_before, window_days_after, units_planned, status, status_reason,
-            protocol_timepoint_id IS NOT NULL AS from_protocol""";
+            protocol_timepoint_id IS NOT NULL AS from_protocol, back_entered""";
 
     private static final RowMapper<Tp> TP = (rs, _) -> new Tp(rs.getObject("id", UUID.class), rs.getLong("version"),
             rs.getInt("seq"), rs.getString("label"), rs.getBigDecimal("value").longValue(), rs.getString("unit"),
             rs.getObject("calculated_date", LocalDate.class), rs.getObject("scheduled_date", LocalDate.class),
             rs.getString("date_rule_applied"), rs.getInt("window_days_before"), rs.getInt("window_days_after"),
             rs.getInt("units_planned"), rs.getString("status"), rs.getString("status_reason"),
-            rs.getBoolean("from_protocol"));
+            rs.getBoolean("from_protocol"), rs.getBoolean("back_entered"));
 
     private final JdbcClient jdbc;
     private final StudyService studies;

@@ -17,7 +17,17 @@ public record StudyDetails(StudySummary study, long version, @Nullable LocalDate
                            int unitsPlaced, int reserveUnits, @Nullable String fillUnitCode,
                            @Nullable String scheduleAlgorithm, @Nullable Instant approvedAt, List<Sibling> siblings,
                            List<Signature> signatures, ApprovalService.Progress approval, Instant createdAt,
-                           @Nullable Instant updatedAt) {
+                           @Nullable Instant updatedAt, BackEntry backEntry, @Nullable Termination termination) {
+
+    /**
+     * Back-entry (URS-STU-007): whether it is attested, why, by whom and when; for a study not yet approved also
+     * the pull dates that are already past (non-empty means it needs the attestation).
+     */
+    public record BackEntry(boolean attested, @Nullable String reason, @Nullable String attestedBy,
+                            @Nullable Instant attestedAt, List<String> pastPullDates) { }
+
+    /** Why and when the study was terminated (URS-STU-009). */
+    public record Termination(String reason, Instant at) { }
 
     /** Another study of the same login (same lot, other condition). */
     public record Sibling(UUID id, String studyCode, String conditionCode, String conditionLabel, String status) { }

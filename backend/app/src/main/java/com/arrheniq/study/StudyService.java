@@ -65,10 +65,10 @@ public class StudyService {
                    s.on_stability_date, s.status,
                    (SELECT min(t.scheduled_date) FROM app.study_timepoint t
                      WHERE t.tenant_id = s.tenant_id AND t.study_id = s.id AND t.status = 'SCHEDULED'
-                       AND t.deleted_at IS NULL) AS next_pull_date,
+                       AND t.deleted_at IS NULL AND NOT t.back_entered) AS next_pull_date,
                    (SELECT count(*) FROM app.study_timepoint t
                      WHERE t.tenant_id = s.tenant_id AND t.study_id = s.id AND t.status = 'SCHEDULED'
-                       AND t.deleted_at IS NULL
+                       AND t.deleted_at IS NULL AND NOT t.back_entered
                        AND t.scheduled_date + t.window_days_after < (now() AT TIME ZONE st.time_zone)::date
                    ) AS overdue_count
               FROM app.study s
@@ -104,7 +104,9 @@ public class StudyService {
                        UUID specVersionId, UUID protocolVersionId, int unitsPlaced, int reserveUnits,
                        @Nullable String fillUnitCode, @Nullable String scheduleAlgorithm,
                        @Nullable OffsetDateTime approvedAt, @Nullable UUID updatedBy, OffsetDateTime createdAt,
-                       @Nullable OffsetDateTime updatedAt) {
+                       @Nullable OffsetDateTime updatedAt, boolean backEntry, @Nullable String backEntryReason,
+                       @Nullable UUID backEntryAttestedBy, @Nullable OffsetDateTime backEntryAttestedAt,
+                       @Nullable String terminatedReason, @Nullable OffsetDateTime terminatedAt) {
 
         /** What the audit trail compares (field by field) and what a signature is bound to. */
         Map<String, @Nullable Object> auditMap() {
@@ -124,6 +126,8 @@ public class StudyService {
             m.put("unitsPlaced", (long) unitsPlaced);
             m.put("reserveUnits", (long) reserveUnits);
             m.put("fillUnitCode", fillUnitCode);
+            m.put("backEntry", backEntry);
+            m.put("backEntryReason", backEntryReason);
             return m;
         }
     }
@@ -132,7 +136,8 @@ public class StudyService {
             id, version, status, site_id, product_id, study_code, lot_number, manufacture_date, expiry_date,
             on_stability_date, condition_code, reason_code, study_length_code, storage_location_code,
             proprietary_study_id, study_text, spec_version_id, protocol_version_id, units_placed, reserve_units,
-            fill_unit_code, schedule_algorithm, approved_at, updated_by, created_at, updated_at""";
+            fill_unit_code, schedule_algorithm, approved_at, updated_by, created_at, updated_at, back_entry,
+            back_entry_reason, back_entry_attested_by, back_entry_attested_at, terminated_reason, terminated_at""";
 
     private static final RowMapper<Row> ROW = (rs, _) -> new Row(
             rs.getObject("id", UUID.class), rs.getLong("version"), rs.getString("status"),
@@ -145,7 +150,10 @@ public class StudyService {
             rs.getInt("units_placed"), rs.getInt("reserve_units"), rs.getString("fill_unit_code"),
             rs.getString("schedule_algorithm"), rs.getObject("approved_at", OffsetDateTime.class),
             rs.getObject("updated_by", UUID.class), rs.getObject("created_at", OffsetDateTime.class),
-            rs.getObject("updated_at", OffsetDateTime.class));
+            rs.getObject("updated_at", OffsetDateTime.class), rs.getBoolean("back_entry"),
+            rs.getString("back_entry_reason"), rs.getObject("back_entry_attested_by", UUID.class),
+            rs.getObject("back_entry_attested_at", OffsetDateTime.class), rs.getString("terminated_reason"),
+            rs.getObject("terminated_at", OffsetDateTime.class));
 
     /** An approved protocol version as a study needs it. */
     private record ProtocolRef(UUID versionId, String protocolNumber, int versionNo, String status, UUID productId,
@@ -160,15 +168,17 @@ public class StudyService {
     private final ApprovalService approvals;
     private final Access access;
     private final ApplicationEventPublisher events;
+    private final PastPullDates pastPullDates;
 
     public StudyService(JdbcClient jdbc, AuditService audit, SignatureService signatures, ApprovalService approvals,
-                        Access access, ApplicationEventPublisher events) {
+                        Access access, ApplicationEventPublisher events, PastPullDates pastPullDates) {
         this.jdbc = jdbc;
         this.audit = audit;
         this.signatures = signatures;
         this.approvals = approvals;
         this.access = access;
         this.events = events;
+        this.pastPullDates = pastPullDates;
     }
 
     // ------------------------------------------------------------------ reading
@@ -245,6 +255,8 @@ public class StudyService {
         String notes = StudyValidation.trimToNull(in.notes());
         v.maxLength("notes", notes, 2000);
 
+        UUID copySource = in.copiedFromStudyId();
+        String copiedFrom = copySource == null ? null : visibleStudy(copySource).studyCode();
         List<StudyLoginInput.ConditionInput> conditions = in.conditions() == null ? List.of() : in.conditions();
         if (conditions.isEmpty()) {
             v.add("conditions", "REQUIRED", "choose at least one condition (an approved protocol)");
@@ -319,6 +331,9 @@ public class StudyService {
             List<FieldChange> changes = new ArrayList<>(FieldDiff.between(null, row.auditMap()));
             changes.add(new FieldChange("studyCode", null, studyCode));
             changes.add(new FieldChange("studyGroupId", null, groupId.toString()));
+            if (copiedFrom != null) {
+                changes.add(new FieldChange("copiedFrom", null, copiedFrom));
+            }
             audit.record(actor(), new AuditEventDraft("CREATE", STUDY_RECORD, studyId, 0L, studyCode,
                     product.siteId(), changes, null, null, null));
             created.add(studyId);
@@ -354,13 +369,18 @@ public class StudyService {
         v.maxLength("notes", notes, 2000);
         v.throwIfAny();
 
+        // a different on-stability date changes which pulls are in the past: the attestation no longer applies
+        boolean keepAttestation = current.backEntry() && current.onStabilityDate().equals(in.onStabilityDate());
         Row after = new Row(current.id(), current.version(), current.status(), current.siteId(), current.productId(),
                 current.studyCode(), Objects.requireNonNull(lot), in.manufactureDate(), in.expiryDate(),
                 Objects.requireNonNull(in.onStabilityDate()), current.conditionCode(), Objects.requireNonNull(reason),
                 Objects.requireNonNull(length), Objects.requireNonNull(location), proprietary, notes,
                 current.specVersionId(), current.protocolVersionId(), current.unitsPlaced(), current.reserveUnits(),
                 current.fillUnitCode(), current.scheduleAlgorithm(), current.approvedAt(), current.updatedBy(),
-                current.createdAt(), current.updatedAt());
+                current.createdAt(), current.updatedAt(), keepAttestation,
+                keepAttestation ? current.backEntryReason() : null,
+                keepAttestation ? current.backEntryAttestedBy() : null,
+                keepAttestation ? current.backEntryAttestedAt() : null, null, null);
         List<FieldChange> changes = FieldDiff.between(current.auditMap(), after.auditMap());
         if (changes.isEmpty()) {
             return details(current, summary);
@@ -371,12 +391,16 @@ public class StudyService {
         int n = jdbc.sql("""
                 UPDATE app.study SET lot_number = ?, manufacture_date = ?, expiry_date = ?, on_stability_date = ?,
                        reason_code = ?, study_length_code = ?, storage_location_code = ?, proprietary_study_id = ?,
-                       study_text = ?, version = version + 1, updated_at = clock_timestamp(), updated_by = ?
+                       study_text = ?, back_entry = ?, back_entry_reason = ?, back_entry_attested_by = ?,
+                       back_entry_attested_at = ?, version = version + 1, updated_at = clock_timestamp(),
+                       updated_by = ?
                  WHERE id = ? AND version = ?
                 """)
             // as a list: optional fields are stored as NULL (JdbcClient's varargs are declared non-null)
             .params(Arrays.asList(lot, in.manufactureDate(), in.expiryDate(), in.onStabilityDate(), reason, length,
-                    location, proprietary, notes, CurrentUserHolder.require().userId(), studyId, expectedVersion))
+                    location, proprietary, notes, after.backEntry(), after.backEntryReason(),
+                    after.backEntryAttestedBy(), after.backEntryAttestedAt(), CurrentUserHolder.require().userId(),
+                    studyId, expectedVersion))
             .update();
         if (n != 1) {
             throw ApiException.versionConflict();
@@ -398,6 +422,12 @@ public class StudyService {
         access.requireAt("study.create", current.siteId());
         String next = StudyLifecycle.next(current.status(), StudyLifecycle.Action.SUBMIT);
         checkStillCurrent(current);
+        List<String> past = pastPullDates.past(current.protocolVersionId(), current.siteId(), current.onStabilityDate());
+        if (!past.isEmpty() && !current.backEntry()) {
+            throw ApiException.invalid(List.of(new ApiException.FieldError("onStabilityDate", "BACK_ENTRY",
+                    "pull dates already in the past: " + String.join(", ", past)
+                            + ". Confirm the back-entry before submitting")));
+        }
         audit.open("study.submit");
         Row submitted = setStatus(current, next, "SUBMIT", null);
         if (approvals.levelFor(APPROVAL_KIND, current.siteId()) == ApprovalLevel.NONE) {
@@ -477,6 +507,95 @@ public class StudyService {
         if (n != 1) {
             throw ApiException.versionConflict();
         }
+    }
+
+    // ------------------------------------------------------------------ back-entry and termination
+
+    /**
+     * Attests a back-entry (URS-STU-007): the study really started on its on-stability date and some pull dates
+     * are already past; {@code reason} says why it is entered now. Only for a DRAFT with past pull dates. The
+     * attestation is part of what the approver signs; changing the on-stability date withdraws it.
+     */
+    @RequirePermission("study.backentry.attest")
+    @Transactional
+    public StudyDetails attestBackEntry(UUID studyId, long expectedVersion, @Nullable String reason) {
+        Row current = locked(studyId, expectedVersion);
+        visibleStudy(studyId);
+        access.requireAt("study.backentry.attest", current.siteId());
+        StudyLifecycle.next(current.status(), StudyLifecycle.Action.EDIT);
+        String why = requiredReason(reason, 2000);
+        List<String> past = pastPullDates.past(current.protocolVersionId(), current.siteId(), current.onStabilityDate());
+        if (past.isEmpty()) {
+            throw ApiException.invalid(List.of(new ApiException.FieldError("onStabilityDate", "NOT_BACK_ENTRY",
+                    "no pull date is in the past; nothing to attest")));
+        }
+        UUID me = CurrentUserHolder.require().userId();
+        audit.open("study.backentry.attest");
+        audit.record(actor(), new AuditEventDraft("BACK_ENTRY_ATTEST", STUDY_RECORD, studyId, current.version() + 1,
+                current.studyCode(), current.siteId(), List.of(
+                        new FieldChange("backEntry", current.backEntry(), true),
+                        new FieldChange("backEntryReason", current.backEntryReason(), why),
+                        new FieldChange("pastPullDates", null, String.join(", ", past))),
+                current.status(), why, null));
+        int n = jdbc.sql("""
+                UPDATE app.study SET back_entry = true, back_entry_reason = ?, back_entry_attested_by = ?,
+                       back_entry_attested_at = clock_timestamp(), version = version + 1,
+                       updated_at = clock_timestamp(), updated_by = ?
+                 WHERE id = ? AND version = ?
+                """)
+            .params(why, me, me, studyId, expectedVersion)
+            .update();
+        if (n != 1) {
+            throw ApiException.versionConflict();
+        }
+        return get(studyId);
+    }
+
+    /**
+     * Terminates an APPROVED study (URS-STU-009, BR-033) with a reason and the terminating person's e-signature
+     * (meaning TERMINATED). Remaining scheduled pulls become TERMINATED (scheduling, same transaction); pulls
+     * already made stay as they are. Nothing is deleted.
+     */
+    @RequirePermission("study.terminate")
+    @Transactional
+    public StudyDetails terminate(UUID studyId, long expectedVersion, @Nullable String reason,
+                                  Supplier<ReauthEvidence> reauthentication) {
+        Row current = locked(studyId, expectedVersion);
+        visibleStudy(studyId);
+        access.requireAt("study.terminate", current.siteId());
+        String next = StudyLifecycle.next(current.status(), StudyLifecycle.Action.TERMINATE);
+        String why = requiredReason(reason, 2000);
+        audit.open("study.terminate");
+        signatures.sign(STUDY_RECORD, studyId, current.version(), current.studyCode(), current.siteId(),
+                signedContent(current), "TERMINATED", why, reauthentication.get());
+        audit.record(actor(), new AuditEventDraft("TERMINATE", STUDY_RECORD, studyId, current.version() + 1,
+                current.studyCode(), current.siteId(), List.of(new FieldChange("status", current.status(), next)),
+                current.status(), why, null));
+        int n = jdbc.sql("""
+                UPDATE app.study SET status = 'TERMINATED', terminated_reason = ?, terminated_at = clock_timestamp(),
+                       terminated_by = ?, version = version + 1, updated_at = clock_timestamp(), updated_by = ?
+                 WHERE id = ? AND version = ?
+                """)
+            .params(why, CurrentUserHolder.require().userId(), CurrentUserHolder.require().userId(), studyId,
+                    expectedVersion)
+            .update();
+        if (n != 1) {
+            throw ApiException.versionConflict();
+        }
+        events.publishEvent(new StudyTerminated(studyId, current.studyCode(), current.siteId(), why));
+        return get(studyId);
+    }
+
+    private static String requiredReason(@Nullable String reason, int max) {
+        String r = reason == null ? "" : reason.trim();
+        if (r.isEmpty()) {
+            throw ApiException.invalid(List.of(new ApiException.FieldError("reason", "REQUIRED", null)));
+        }
+        if (r.length() > max) {
+            throw ApiException.invalid(List.of(new ApiException.FieldError("reason", "TOO_LONG",
+                    "at most " + max + " characters")));
+        }
+        return r;
     }
 
     // ------------------------------------------------------------------ checks
@@ -577,7 +696,7 @@ public class StudyService {
         }
         // scheduling generates the schedule here, in this transaction (URS-STU-005); a failure rolls back
         events.publishEvent(new StudyApproved(current.id(), current.studyCode(), current.siteId(),
-                current.protocolVersionId(), current.onStabilityDate()));
+                current.protocolVersionId(), current.onStabilityDate(), current.backEntry()));
     }
 
     private Row setStatus(Row current, String next, String action, @Nullable String reason) {
@@ -603,6 +722,7 @@ public class StudyService {
         m.put("studyCode", s.studyCode());
         m.put("productId", s.productId().toString());
         m.putAll(s.auditMap());
+        m.put("backEntryAttestedBy", s.backEntryAttestedBy() == null ? null : s.backEntryAttestedBy().toString());
         return m;
     }
 
@@ -658,7 +778,27 @@ public class StudyService {
                 approved == null ? null : approved.toInstant(), siblings,
                 signatures.signaturesOf(STUDY_RECORD, r.id()),
                 approvals.progress(STUDY_RECORD, APPROVAL_KIND, r.id(), r.siteId()), r.createdAt().toInstant(),
-                updated == null ? null : updated.toInstant());
+                updated == null ? null : updated.toInstant(), backEntry(r), terminated(r));
+    }
+
+    private StudyDetails.BackEntry backEntry(Row r) {
+        boolean open = r.status().equals("DRAFT") || r.status().equals("IN_REVIEW");
+        List<String> past = open ? pastPullDates.past(r.protocolVersionId(), r.siteId(), r.onStabilityDate())
+                : List.of();
+        OffsetDateTime at = r.backEntryAttestedAt();
+        return new StudyDetails.BackEntry(r.backEntry(), r.backEntryReason(), userName(r.backEntryAttestedBy()),
+                at == null ? null : at.toInstant(), past);
+    }
+
+    private StudyDetails.@Nullable Termination terminated(Row r) {
+        OffsetDateTime at = r.terminatedAt();
+        return at == null ? null : new StudyDetails.Termination(Objects.requireNonNullElse(r.terminatedReason(), ""),
+                at.toInstant());
+    }
+
+    private @Nullable String userName(@Nullable UUID userId) {
+        return userId == null ? null : jdbc.sql("SELECT display_name FROM app.app_user WHERE id = ?")
+                .param(userId).query(String.class).optional().orElse(null);
     }
 
     private String listLabel(String dictionary, String code, UUID siteId) {

@@ -12,19 +12,21 @@ import java.util.Set;
  *     ▲                  │
  *     └──reject (reason)─┘
  *   DRAFT ──discard (reason)──▶ (logically deleted)
+ *   APPROVED ──terminate (reason, sign)──▶ TERMINATED (remaining pulls terminated)
  * </pre>
- * Completion and termination come with S2.4.
+ * Completion comes with results (S4).
  */
 final class StudyLifecycle {
 
-    enum Action { EDIT, SUBMIT, APPROVE, REJECT, DISCARD }
+    enum Action { EDIT, SUBMIT, APPROVE, REJECT, DISCARD, TERMINATE }
 
     private static final Map<Action, Set<String>> ALLOWED_FROM = Map.of(
             Action.EDIT, Set.of("DRAFT"),
             Action.SUBMIT, Set.of("DRAFT"),
             Action.APPROVE, Set.of("IN_REVIEW"),
             Action.REJECT, Set.of("IN_REVIEW"),
-            Action.DISCARD, Set.of("DRAFT"));
+            Action.DISCARD, Set.of("DRAFT"),
+            Action.TERMINATE, Set.of("APPROVED"));
 
     private StudyLifecycle() { }
 
@@ -36,6 +38,7 @@ final class StudyLifecycle {
             case EDIT, REJECT, DISCARD -> "DRAFT";
             case SUBMIT -> "IN_REVIEW";
             case APPROVE -> "APPROVED";
+            case TERMINATE -> "TERMINATED";
         };
     }
 }

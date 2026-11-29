@@ -80,6 +80,19 @@ public class StudyController {
         return service.reject(id, version(body.expectedVersion()), body.reason());
     }
 
+    /** Back-entry attestation (URS-STU-007): the reason is the attestation text. */
+    @PostMapping("/api/v1/studies/{id}/back-entry")
+    public StudyDetails attestBackEntry(@PathVariable("id") UUID id, @RequestBody StatusChange body) {
+        return service.attestBackEntry(id, version(body.expectedVersion()), body.reason());
+    }
+
+    /** Termination with reason and e-signature ({@code recordType=STUDY} in the signing intent). */
+    @PostMapping("/api/v1/studies/{id}/terminate")
+    public StudyDetails terminate(@PathVariable("id") UUID id, @RequestBody StatusChange body, HttpSession session) {
+        return service.terminate(id, version(body.expectedVersion()), body.reason(),
+                () -> reauth.consumeForSignature(session));
+    }
+
     @PostMapping("/api/v1/studies/{id}/discard")
     public ResponseEntity<Void> discard(@PathVariable("id") UUID id, @RequestBody StatusChange body) {
         service.discard(id, version(body.expectedVersion()), body.reason());

@@ -41,7 +41,7 @@ import { PullDatePreviewCard } from '../scheduling/PullDatePreviewCard';
 import { formatDay, ruleText } from '../scheduling/pullDates';
 import { rememberPendingSignature, takePendingSignature } from '../signing/pendingSignature';
 
-type ReasonAction = 'reject' | 'discard';
+type ReasonAction = 'reject' | 'discard' | 'attest';
 
 /** One study: details, its other conditions, the schedule (planned or generated), workflow and signatures. */
 export function StudyDetailPage() {
@@ -77,13 +77,14 @@ export function StudyDetailPage() {
   const withReason = useMutation({
     mutationFn: async ({ action, reason }: { action: ReasonAction; reason: string }): Promise<StudyDetails | null> => {
       if (action === 'reject') return studiesApi.reject(studyId, d!.version, reason);
+      if (action === 'attest') return studiesApi.attestBackEntry(studyId, d!.version, reason);
       await studiesApi.discard(studyId, d!.version, reason);
       return null;
     },
-    onSuccess: (n) => {
+    onSuccess: (n, { action }) => {
       setReasonAction(null);
       if (n) {
-        applied(n, `${n.study.studyCode} rejected; it is a draft again`);
+        applied(n, action === 'attest' ? `Back-entry of ${n.study.studyCode} confirmed` : `${n.study.studyCode} rejected; it is a draft again`);
         return;
       }
       notifySuccess('Draft study discarded');
@@ -114,6 +115,14 @@ export function StudyDetailPage() {
       }
     },
   });
+  const [terminateOpen, setTerminateOpen] = useState(false);
+  const [terminateReason, setTerminateReason] = useState('');
+  const terminate = useMutation({
+    mutationFn: ({ expectedVersion, reason }: { expectedVersion: number; reason: string }) =>
+      studiesApi.terminate(studyId, expectedVersion, reason),
+    onSuccess: (n) => applied(n, `${n.study.studyCode} terminated; its remaining pulls are stopped`),
+    onError: notifyError,
+  });
   const signingHandled = useRef(false);
   useEffect(() => {
     if (signingHandled.current || search.signing !== '1') {
@@ -122,7 +131,9 @@ export function StudyDetailPage() {
     signingHandled.current = true;
     void navigate({ to: '/studies/$studyId', params: { studyId }, search: {}, replace: true });
     const pending = takePendingSignature('STUDY', studyId);
-    if (pending) {
+    if (pending?.action === 'TERMINATE') {
+      terminate.mutate({ expectedVersion: pending.expectedVersion, reason: pending.comment });
+    } else if (pending) {
       approve.mutate({ expectedVersion: pending.expectedVersion, note: pending.comment });
     } else {
       notifyError(new ApiError(401, 'ARQ-AUTH-REAUTH', 'The signing request expired; approve again'));
@@ -153,7 +164,19 @@ export function StudyDetailPage() {
   const site = me.sites.find((x) => x.id === s.siteId);
   const canCreate = can('study.create');
   const canApprove = can('study.approve');
-  const busy = submit.isPending || withReason.isPending || approve.isPending;
+  const busy = submit.isPending || withReason.isPending || approve.isPending || terminate.isPending;
+  const needsAttestation = d.backEntry.pastPullDates.length > 0 && !d.backEntry.attested;
+  const startTermination = () => {
+    rememberPendingSignature({
+      recordType: 'STUDY',
+      recordId: s.id,
+      expectedVersion: d.version,
+      comment: terminateReason.trim(),
+      action: 'TERMINATE',
+      createdAt: Date.now(),
+    });
+    goToReauth('SIGN', `/studies/${s.id}?signing=1`, { recordType: 'STUDY', recordId: s.id, recordVersion: d.version });
+  };
   const iAlreadySigned = d.signatures.some(
     (x) => x.status === 'VALID' && x.signerUserId === me.userId && (x.meaning === 'REVIEWED' || x.meaning === 'APPROVED'),
   );
@@ -180,6 +203,11 @@ export function StudyDetailPage() {
                 Study {s.studyCode} · lot {s.lotNumber}
               </Title>
               <StatusBadge status={s.status} />
+              {d.backEntry.attested && (
+                <Badge variant="light" color="grape">
+                  Back-entry
+                </Badge>
+              )}
               {s.status === 'IN_REVIEW' && d.approval.required > 1 && (
                 <Badge variant="light" color="teal">
                   {d.approval.collected} of {d.approval.required} approvals
@@ -197,6 +225,21 @@ export function StudyDetailPage() {
           </Stack>
         </Group>
         <Group gap="xs">
+          {canCreate && (
+            <Button variant="subtle" disabled={busy}
+                    onClick={() => void navigate({ to: '/studies/new', search: { copyFrom: s.id } })}>
+              Copy
+            </Button>
+          )}
+          {can('study.terminate') && s.status === 'APPROVED' && (
+            <Button variant="subtle" color="red" disabled={busy} loading={terminate.isPending}
+                    onClick={() => {
+                      setTerminateReason('');
+                      setTerminateOpen(true);
+                    }}>
+              Terminate
+            </Button>
+          )}
           {canCreate && s.status === 'DRAFT' && (
             <>
               <Button variant="subtle" color="red" disabled={busy} onClick={() => setReasonAction('discard')}>
@@ -205,9 +248,13 @@ export function StudyDetailPage() {
               <Button variant="default" leftSection={<IconEdit />} disabled={busy} onClick={() => setEditOpen(true)}>
                 Edit
               </Button>
-              <Button leftSection={<IconSend />} loading={submit.isPending} disabled={busy} onClick={() => submit.mutate()}>
-                Submit for approval
-              </Button>
+              <Tooltip label="Confirm the back-entry first" disabled={!needsAttestation}>
+                <Button leftSection={<IconSend />} loading={submit.isPending} disabled={busy}
+                        data-disabled={needsAttestation || undefined}
+                        onClick={(e) => (needsAttestation ? e.preventDefault() : submit.mutate())}>
+                  Submit for approval
+                </Button>
+              </Tooltip>
             </>
           )}
           {canApprove && s.status === 'IN_REVIEW' && (
@@ -230,6 +277,34 @@ export function StudyDetailPage() {
       <Grid>
         <Grid.Col span={{ base: 12, md: 8 }}>
           <Stack>
+            {d.termination && (
+              <Alert color="red" title={`Terminated ${formatInstant(d.termination.at, site?.timeZone)}`}>
+                {d.termination.reason}
+              </Alert>
+            )}
+            {needsAttestation && (
+              <Alert color="grape" title="This is a back-entry">
+                <Text size="sm">
+                  Some pull dates are already in the past: {d.backEntry.pastPullDates.join(', ')}. Entering a study that has
+                  already started needs a confirmation that it really started on {formatDay(s.onStabilityDate)} and why
+                  it is entered now. The confirmation is part of what QA signs.
+                </Text>
+                {can('study.backentry.attest') && s.status === 'DRAFT' && (
+                  <Button mt="sm" size="xs" color="grape" variant="light" disabled={busy} onClick={() => setReasonAction('attest')}>
+                    Confirm back-entry
+                  </Button>
+                )}
+              </Alert>
+            )}
+            {d.backEntry.attested && (
+              <Alert color="grape" variant="light" title="Back-entry confirmed">
+                <Text size="sm">
+                  {d.backEntry.attestedBy} confirmed on{' '}
+                  {d.backEntry.attestedAt ? formatInstant(d.backEntry.attestedAt, site?.timeZone) : ''}: “{d.backEntry.reason}”.
+                  Pulls that were already past are marked as back-entered.
+                </Text>
+              </Alert>
+            )}
             <Card withBorder radius="md" className="arq-fade-in">
               <Title order={5} mb="sm">
                 Study
@@ -323,13 +398,21 @@ export function StudyDetailPage() {
 
       <ReasonModal
         opened={reasonAction !== null}
-        title={reasonAction === 'reject' ? `Reject study ${s.studyCode}` : `Discard draft study ${s.studyCode}`}
+        title={
+          reasonAction === 'reject'
+            ? `Reject study ${s.studyCode}`
+            : reasonAction === 'attest'
+              ? `Confirm the back-entry of ${s.studyCode}`
+              : `Discard draft study ${s.studyCode}`
+        }
         description={
           reasonAction === 'reject'
             ? 'The study goes back to draft so it can be corrected.'
-            : 'The draft is removed; its study ID is not reused. It stays in the audit trail.'
+            : reasonAction === 'attest'
+              ? `You confirm that this study started on ${formatDay(s.onStabilityDate)} and that its past pulls happened. Say why it is entered now and where the records are.`
+              : 'The draft is removed; its study ID is not reused. It stays in the audit trail.'
         }
-        confirmLabel={reasonAction === 'reject' ? 'Reject' : 'Discard'}
+        confirmLabel={reasonAction === 'reject' ? 'Reject' : reasonAction === 'attest' ? 'Confirm back-entry' : 'Discard'}
         busy={withReason.isPending}
         onCancel={() => setReasonAction(null)}
         onConfirm={(reason) => reasonAction && withReason.mutate({ action: reasonAction, reason })}
@@ -350,6 +433,25 @@ export function StudyDetailPage() {
             </Button>
             <Button color="teal" leftSection={<IconSignature />} onClick={startApproval}>
               Sign in again and sign
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal opened={terminateOpen} onClose={() => setTerminateOpen(false)} title={`Terminate study ${s.studyCode}`} centered>
+        <Stack>
+          <Text size="sm">
+            The study stops: its remaining scheduled pulls are terminated. Pulls already made and their results stay. This
+            can't be undone. You sign the termination electronically and will be asked to sign in again.
+          </Text>
+          <Textarea label="Reason" withAsterisk autosize minRows={2} maxLength={2000} value={terminateReason}
+                    onChange={(e) => setTerminateReason(e.currentTarget.value)} />
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setTerminateOpen(false)}>
+              Cancel
+            </Button>
+            <Button color="red" leftSection={<IconSignature />} disabled={terminateReason.trim().length < 3} onClick={startTermination}>
+              Sign in again and terminate
             </Button>
           </Group>
         </Stack>
@@ -449,6 +551,11 @@ function ScheduleCard({ studyId, data, canChange }: { studyId: string; data?: St
                   {!t.fromProtocol && (
                     <Text size="xs" c="dimmed">
                       added to this study
+                    </Text>
+                  )}
+                  {t.backEntered && (
+                    <Text size="xs" c="grape">
+                      back-entered
                     </Text>
                   )}
                 </Table.Td>

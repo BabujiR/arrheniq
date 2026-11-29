@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
@@ -47,7 +47,7 @@ function options(values: DictionaryValue[] | undefined, siteId?: string) {
 export function StudyLoginPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const search = useSearch({ strict: false }) as { productId?: string };
+  const search = useSearch({ strict: false }) as { productId?: string; copyFrom?: string };
 
   const [productId, setProductId] = useState<string | null>(search.productId ?? null);
   const [specificationId, setSpecificationId] = useState<string | null>(null);
@@ -61,6 +61,20 @@ export function StudyLoginPage() {
   const [notes, setNotes] = useState('');
   const [chosen, setChosen] = useState<Chosen[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // copying (URS-STU-006): product, specification, protocols, locations, reason, length, reference and notes
+  // come from the source study and its other conditions; lot and dates are entered anew
+  const source = useQuery({
+    queryKey: studyKeys.study(search.copyFrom ?? ''),
+    queryFn: () => studiesApi.get(search.copyFrom ?? ''),
+    enabled: !!search.copyFrom,
+  });
+  const copyStage = useRef<'none' | 'product' | 'done'>(search.copyFrom ? 'none' : 'done');
+  const group = useQuery({
+    queryKey: studyKeys.list({ productId: source.data?.study.productId }),
+    queryFn: () => studiesApi.list({ productId: source.data?.study.productId }),
+    enabled: !!source.data,
+  });
 
   const products = useQuery({ queryKey: keys.products({ status: 'APPROVED' }), queryFn: () => productsApi.list({ status: 'APPROVED' }) });
   const product = products.data?.find((p) => p.id === productId);
@@ -104,6 +118,42 @@ export function StudyLoginPage() {
     return (code: string | null) => (code ? (m.get(code) ?? code) : 'No condition set');
   }, [conditions.data]);
 
+  useEffect(() => {
+    const src = source.data;
+    if (!src) {
+      return;
+    }
+    if (copyStage.current === 'none') {
+      copyStage.current = 'product';
+      setProductId(src.study.productId);
+      setReasonCode(src.reasonCode);
+      setStudyLengthCode(src.studyLengthCode);
+      setProprietaryStudyId(src.proprietaryStudyId ?? '');
+      setNotes(src.notes ?? '');
+      return;
+    }
+    if (copyStage.current === 'product' && productId === src.study.productId && specs.data && protocols.data && group.data) {
+      copyStage.current = 'done';
+      const spec = (specs.data ?? []).find((x) => x.specNumber === src.study.specNumber && x.effectiveVersionId);
+      if (spec) {
+        setSpecificationId(spec.id);
+      }
+      const sameLogin = group.data.filter((x) => x.studyGroupId && x.studyGroupId === src.study.studyGroupId);
+      const studies = sameLogin.length > 0 ? sameLogin : [src.study];
+      const picked: Chosen[] = [];
+      for (const st of studies) {
+        const current = (protocols.data ?? []).find((pr) => pr.id === st.protocolId && pr.approvedVersionId);
+        if (current && !picked.some((c) => c.protocolVersionId === current.approvedVersionId)) {
+          picked.push({
+            protocolVersionId: current.approvedVersionId!,
+            storageLocationCode: st.id === src.study.id ? src.storageLocationCode : null,
+          });
+        }
+      }
+      setChosen(picked);
+    }
+  }, [source.data, productId, specs.data, protocols.data, group.data]);
+
   const toggle = (protocolVersionId: string, on: boolean) =>
     setChosen((c) => (on ? [...c, { protocolVersionId, storageLocationCode: null }] : c.filter((x) => x.protocolVersionId !== protocolVersionId)));
   const setLocation = (protocolVersionId: string, code: string | null) =>
@@ -124,6 +174,7 @@ export function StudyLoginPage() {
         proprietaryStudyId: proprietaryStudyId || null,
         notes: notes || null,
         conditions: chosen,
+        copiedFromStudyId: source.data?.study.id ?? null,
       });
     },
     onSuccess: (created) => {
@@ -153,8 +204,12 @@ export function StudyLoginPage() {
     <>
       <PageHeader
         icon={<IconStudy size={24} />}
-        title="Log in study"
-        description="Place a lot on stability. Each condition you choose becomes its own study with its own study ID."
+        title={source.data ? `Log in study (copy of ${source.data.study.studyCode})` : 'Log in study'}
+        description={
+          source.data
+            ? 'Product, specification, protocols, reason and length come from the study you copied. Enter the new lot and its dates.'
+            : 'Place a lot on stability. Each condition you choose becomes its own study with its own study ID.'
+        }
       />
       <Stack maw={1100}>
         <Card withBorder radius="md">

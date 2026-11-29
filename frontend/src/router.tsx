@@ -118,7 +118,10 @@ const studyLoginRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/studies/new',
   component: StudyLoginPage,
-  validateSearch: (search: Record<string, unknown>): { productId?: string } => ({ productId: str(search.productId) }),
+  validateSearch: (search: Record<string, unknown>): { productId?: string; copyFrom?: string } => ({
+    productId: str(search.productId),
+    copyFrom: str(search.copyFrom),
+  }),
 });
 const studyRoute = createRoute({
   getParentRoute: () => appRoute,

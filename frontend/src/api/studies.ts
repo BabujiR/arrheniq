@@ -35,6 +35,10 @@ export const studiesApi = {
     api<StudyDetails>('POST', `/api/v1/studies/${id}/reject`, { expectedVersion, reason }),
   discard: (id: string, expectedVersion: number, reason: string) =>
     api<void>('POST', `/api/v1/studies/${id}/discard`, { expectedVersion, reason }),
+  attestBackEntry: (id: string, expectedVersion: number, reason: string) =>
+    api<StudyDetails>('POST', `/api/v1/studies/${id}/back-entry`, { expectedVersion, reason }),
+  terminate: (id: string, expectedVersion: number, reason: string) =>
+    api<StudyDetails>('POST', `/api/v1/studies/${id}/terminate`, { expectedVersion, reason }),
   schedule: (id: string) => api<StudySchedule>('GET', `/api/v1/studies/${id}/schedule`),
   addTimepoint: (
     studyId: string,

@@ -187,7 +187,7 @@ class StudyIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void segregationOfDutiesBackEntryAndSiteScope() throws Exception {
+    void segregationOfDutiesAndSiteScope() throws Exception {
         // the person who logged in and submitted can't approve
         LocalDate start = LocalDate.now(ZoneId.of("America/New_York")).plusDays(7);
         String mine = all(ID, body(send(both, post("/api/v1/studies"), loginJson(start, accelerated, "CH-02", null,
@@ -199,16 +199,6 @@ class StudyIT extends PostgresIntegrationTest {
         assertEquals(404, call(managerS2, get("/api/v1/studies/" + mine)).getResponse().getStatus());
         assertEquals(404, call(managerS2, get("/api/v1/studies/" + mine + "/schedule")).getResponse().getStatus());
 
-        // a study that started 100 days ago already has past pull dates: back-entry isn't available yet
-        String old = all(ID, body(send(manager, post("/api/v1/studies"), loginJson(start.minusDays(107), accelerated,
-                "CH-02", null, null)))).getFirst();
-        ok(send(manager, post("/api/v1/studies/" + old + "/submit"), "{\"expectedVersion\":0}"));
-        MvcResult back = approve(approver, old, 1);
-        assertEquals(400, back.getResponse().getStatus(), body(back));
-        assertTrue(body(back).contains("BACK_ENTRY"), body(back));
-        String after = body(call(manager, get("/api/v1/studies/" + old)));
-        assertTrue(after.contains("\"status\":\"IN_REVIEW\"") && after.contains("\"signatures\":[]"),
-                "rolled back with the signature: " + after);
     }
 
     @Test
@@ -322,7 +312,90 @@ class StudyIT extends PostgresIntegrationTest {
         assertTrue(auditTrail("SITE", UUID.fromString(site)).getLast().contains("holidayCalendar"));
     }
 
+    /** URS-STU-007: a study with past pull dates needs an attested back-entry; past pulls are flagged. */
+    @Test
+    @Requirement("URS-STU-007")
+    void aBackEntryIsAttestedThenApprovedWithFlaggedPulls() throws Exception {
+        LocalDate start = LocalDate.now(ZoneId.of("America/New_York")).minusDays(100);
+        String old = all(ID, body(send(manager, post("/api/v1/studies"), loginJson(start, accelerated, "CH-02", null,
+                null)))).getFirst();
+        MvcResult refused = send(manager, post("/api/v1/studies/" + old + "/submit"), "{\"expectedVersion\":0}");
+        assertEquals(400, refused.getResponse().getStatus(), body(refused));
+        assertTrue(body(refused).contains("BACK_ENTRY"), body(refused));
+        String draft = body(call(manager, get("/api/v1/studies/" + old)));
+        assertTrue(draft.contains("\"attested\":false") && draft.contains("\"pastPullDates\":[\"3M ("), draft);
+
+        assertEquals(400, send(manager, post("/api/v1/studies/" + old + "/back-entry"), "{\"expectedVersion\":0}")
+                .getResponse().getStatus(), "the attestation needs its text");
+        assertEquals(403, send(approver, post("/api/v1/studies/" + old + "/back-entry"),
+                "{\"expectedVersion\":0,\"reason\":\"x\"}").getResponse().getStatus());
+        MvcResult attested = send(manager, post("/api/v1/studies/" + old + "/back-entry"),
+                "{\"expectedVersion\":0,\"reason\":\"Started on paper before ArrheniQ; samples placed on " + start + "\"}");
+        assertEquals(200, attested.getResponse().getStatus(), body(attested));
+        assertTrue(body(attested).contains("\"attested\":true") && body(attested).contains("\"attestedBy\":\"Sam Manager\""),
+                body(attested));
+
+        ok(send(manager, post("/api/v1/studies/" + old + "/submit"), "{\"expectedVersion\":1}"));
+        MvcResult approved = approve(approver, old, 2);
+        assertEquals(200, approved.getResponse().getStatus(), body(approved));
+        String schedule = body(call(manager, get("/api/v1/studies/" + old + "/schedule")));
+        assertTrue(chunk(schedule, "\"label\":\"3M\"").contains("\"backEntered\":true")
+                && chunk(schedule, "\"label\":\"3M\"").contains("\"state\":\"BACK_ENTRY\""), schedule);
+        assertTrue(chunk(schedule, "\"label\":\"6M\"").contains("\"backEntered\":false"), schedule);
+        assertTrue(chunk(body(call(manager, get("/api/v1/studies?productId=" + product))), "\"id\":\"" + old + "\"")
+                .contains("\"overdueCount\":0"), "back-entered pulls aren't overdue");
+
+        // changing the on-stability date of an attested draft withdraws the attestation
+        String other = all(ID, body(send(manager, post("/api/v1/studies"), loginJson(start, accelerated, "CH-02", null,
+                null)))).getFirst();
+        ok(send(manager, post("/api/v1/studies/" + other + "/back-entry"), "{\"expectedVersion\":0,\"reason\":\"late\"}"));
+        MvcResult moved = send(manager, put("/api/v1/studies/" + other), """
+                {"expectedVersion":1,"lotNumber":"LOT-001","onStabilityDate":"%s","reasonCode":"REGISTRATION",
+                 "studyLengthCode":"36M","storageLocationCode":"CH-02"}""".formatted(start.minusDays(1)));
+        assertEquals(200, moved.getResponse().getStatus(), body(moved));
+        assertTrue(body(moved).contains("\"attested\":false"), body(moved));
+    }
+
+    /** URS-STU-009: termination needs a reason and a signature; remaining pulls stop. */
+    @Test
+    @Requirement("URS-STU-009")
+    void anApprovedStudyIsTerminatedWithAReasonAndSignature() throws Exception {
+        String study = approvedStudy(longTerm, "CH-01");
+        assertEquals(400, terminate(manager, study, 2, null).getResponse().getStatus(), "a reason is required");
+        assertEquals(403, terminate(approver, study, 2, "QA cannot").getResponse().getStatus());
+        MvcResult done = terminate(manager, study, 2, "Product discontinued");
+        assertEquals(200, done.getResponse().getStatus(), body(done));
+        assertTrue(body(done).contains("\"status\":\"TERMINATED\"") && body(done).contains("\"meaning\":\"TERMINATED\"")
+                && body(done).contains("\"reason\":\"Product discontinued\""), body(done));
+        String schedule = body(call(manager, get("/api/v1/studies/" + study + "/schedule")));
+        assertEquals(8, count(schedule, "\"status\":\"TERMINATED\""), schedule);
+        String tp = first(ID, chunk(schedule, "\"label\":\"6M\""));
+        assertEquals(409, send(manager, post("/api/v1/study-timepoints/" + tp + "/cancel"),
+                "{\"expectedVersion\":1,\"reason\":\"x\"}").getResponse().getStatus(), "no changes after termination");
+        assertTrue(auditTrail("STUDY", UUID.fromString(study)).stream().anyMatch(e -> e.startsWith("SCHEDULE_TERMINATE")));
+    }
+
+    /** URS-STU-006: a login copied from another study records where it came from. */
+    @Test
+    @Requirement("URS-STU-006")
+    void aCopiedLoginRecordsItsSource() throws Exception {
+        String source = approvedStudy(longTerm, "CH-01");
+        String json = loginJson(LocalDate.now(ZoneId.of("America/New_York")).plusDays(7), longTerm, "CH-01", null, null)
+                .replace("\"LOT-001\"", "\"LOT-002\"").replace("]}", "],\"copiedFromStudyId\":\"" + source + "\"}");
+        String copy = all(ID, body(send(manager, post("/api/v1/studies"), json))).getFirst();
+        String code = first(STUDY_CODE, body(call(manager, get("/api/v1/studies/" + source))));
+        assertTrue(auditTrail("STUDY", UUID.fromString(copy)).getFirst().contains(code), "copiedFrom " + code);
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    private MvcResult terminate(Actor who, String studyId, long version, @Nullable String reason) throws Exception {
+        SecurityTestSupport.grantSigningReauth(who.session(), tenant, who.id(), "STUDY", UUID.fromString(studyId),
+                version);
+        return send(who, post("/api/v1/studies/" + studyId + "/terminate"), "{\"expectedVersion\":" + version
+                + (reason == null ? "" : ",\"reason\":\"" + reason + "\"") + "}");
+    }
+
 
     private String approvedStudy(String protocolVersion, String location) throws Exception {
         LocalDate start = LocalDate.now(ZoneId.of("America/New_York")).plusDays(7);

@@ -7,7 +7,7 @@ import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@Requirement("URS-SCH-004")
+@Requirement({"URS-SCH-004", "URS-STU-007"})
 class PullStateTest {
 
     private static final LocalDate FROM = LocalDate.parse("2027-03-08");
@@ -20,6 +20,12 @@ class PullStateTest {
         assertEquals(PullState.DUE, PullState.of("SCHEDULED", FROM, TO, TO), "the last day of the window counts");
         assertEquals(PullState.OVERDUE, PullState.of("SCHEDULED", FROM, TO, TO.plusDays(1)));
         assertEquals(PullState.DUE, PullState.of("SCHEDULED", FROM, FROM, FROM), "a window of zero days");
+    }
+
+    @Test
+    void aBackEnteredPullIsNotOverdue() {
+        assertEquals(PullState.BACK_ENTRY, PullState.of("SCHEDULED", FROM, TO, TO.plusDays(1), true));
+        assertEquals(PullState.DUE, PullState.of("SCHEDULED", FROM, TO, TO, true), "inside its window it is due");
     }
 
     @Test

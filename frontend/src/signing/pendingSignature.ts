@@ -8,7 +8,10 @@ export interface PendingSignature {
   recordType: 'PRODUCT' | 'SPEC_VERSION' | 'PROTOCOL_VERSION' | 'STUDY';
   recordId: string;
   expectedVersion: number;
+  /** the signature comment, or the reason when terminating */
   comment: string;
+  /** what the signature is for; approving when absent */
+  action?: 'APPROVE' | 'TERMINATE';
   createdAt: number;
 }
 

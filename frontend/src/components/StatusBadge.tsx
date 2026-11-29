@@ -14,6 +14,7 @@ const COLORS: Record<string, string> = {
   UPCOMING: 'gray',
   DUE: 'yellow',
   OVERDUE: 'red',
+  BACK_ENTRY: 'grape',
   CANCELLED: 'gray',
   PULLED: 'teal',
   IN_TESTING: 'cyan',
