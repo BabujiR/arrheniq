@@ -68,10 +68,10 @@ def single_regression(data: Any) -> Result:
 
     crossings: dict[str, Any] = {}
     if lower is not None:
-        crossings["lower"] = _crossing(lambda x0: fit.intercept + fit.slope * x0 - half(x0) - lower)
+        crossings["lower"] = crossing(lambda x0: fit.intercept + fit.slope * x0 - half(x0) - lower)
     if upper is not None:
-        crossings["upper"] = _crossing(lambda x0: upper - (fit.intercept + fit.slope * x0 + half(x0)))
-    shelf = _shelf_life(crossings)
+        crossings["upper"] = crossing(lambda x0: upper - (fit.intercept + fit.slope * x0 + half(x0)))
+    shelf = shelf_life(crossings)
 
     output = {
         "n": fit.n, "df": fit.df, "slope": fit.slope, "intercept": fit.intercept, "slopeSe": fit.slope_se,
@@ -106,7 +106,7 @@ def fit_line(x: list[float], y: list[float]) -> Fit:
     return Fit(x, y)
 
 
-def _crossing(margin: Callable[[float], float]) -> dict[str, Any]:
+def crossing(margin: Callable[[float], float]) -> dict[str, Any]:
     """The first time ≥ 0 where ``margin`` (band inside the limit when ≥ 0) turns negative. ``margin`` is concave
     (a line minus a convex half-width), so from a non-negative start it crosses zero at most once."""
     start = margin(0.0)
@@ -126,7 +126,7 @@ def _crossing(margin: Callable[[float], float]) -> dict[str, Any]:
     return {"status": "CROSSES", "time": float(root)}
 
 
-def _shelf_life(crossings: dict[str, Any]) -> dict[str, Any]:
+def shelf_life(crossings: dict[str, Any]) -> dict[str, Any]:
     if any(c["status"] == "FAILS_AT_START" for c in crossings.values()):
         side = next(k for k, c in crossings.items() if c["status"] == "FAILS_AT_START")
         return {"status": "FAILS_AT_START", "time": 0.0, "limit": side.upper()}

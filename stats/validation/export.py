@@ -16,7 +16,7 @@ sys.path.insert(0, str(HERE.parent / "src"))
 from arrheniq_stats import algorithms, canonical  # noqa: E402,F401
 from arrheniq_stats.registry import find  # noqa: E402
 
-SETS = {"single_regression": "q1e.single-regression@1.0.0"}
+SETS = {"single_regression": "q1e.single-regression@1.0.0", "poolability": "q1e.poolability@1.0.0"}
 
 
 def expected(name: str) -> str:

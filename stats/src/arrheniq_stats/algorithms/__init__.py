@@ -1,3 +1,3 @@
 """The algorithms; importing this package registers them all."""
 
-from . import regression, summary  # noqa: F401
+from . import poolability, regression, shelflife, summary  # noqa: F401
