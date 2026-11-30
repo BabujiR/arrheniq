@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -60,7 +61,7 @@ class StatsClientTest {
 
     private StatsClient client(String secret) {
         return new StatsClient(new StatsProperties(URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
-                secret, Duration.ofSeconds(5)));
+                secret, Duration.ofSeconds(5)), Clock.systemUTC());
     }
 
     @Test

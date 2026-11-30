@@ -79,10 +79,6 @@ public class StatsClient {
     private final Clock clock;
     private final HttpClient http;
 
-    StatsClient(StatsProperties props) {
-        this(props, Clock.systemUTC());
-    }
-
     StatsClient(StatsProperties props, Clock clock) {
         this.props = props;
         this.clock = clock;
