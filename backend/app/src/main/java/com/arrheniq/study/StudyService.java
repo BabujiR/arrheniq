@@ -106,7 +106,8 @@ public class StudyService {
                        @Nullable OffsetDateTime approvedAt, @Nullable UUID updatedBy, OffsetDateTime createdAt,
                        @Nullable OffsetDateTime updatedAt, boolean backEntry, @Nullable String backEntryReason,
                        @Nullable UUID backEntryAttestedBy, @Nullable OffsetDateTime backEntryAttestedAt,
-                       @Nullable String terminatedReason, @Nullable OffsetDateTime terminatedAt) {
+                       @Nullable String terminatedReason, @Nullable OffsetDateTime terminatedAt,
+                       @Nullable OffsetDateTime completedAt, @Nullable UUID completedBy) {
 
         /** What the audit trail compares (field by field) and what a signature is bound to. */
         Map<String, @Nullable Object> auditMap() {
@@ -137,7 +138,8 @@ public class StudyService {
             on_stability_date, condition_code, reason_code, study_length_code, storage_location_code,
             proprietary_study_id, study_text, spec_version_id, protocol_version_id, units_placed, reserve_units,
             fill_unit_code, schedule_algorithm, approved_at, updated_by, created_at, updated_at, back_entry,
-            back_entry_reason, back_entry_attested_by, back_entry_attested_at, terminated_reason, terminated_at""";
+            back_entry_reason, back_entry_attested_by, back_entry_attested_at, terminated_reason, terminated_at,
+            completed_at, completed_by""";
 
     private static final RowMapper<Row> ROW = (rs, _) -> new Row(
             rs.getObject("id", UUID.class), rs.getLong("version"), rs.getString("status"),
@@ -153,7 +155,8 @@ public class StudyService {
             rs.getObject("updated_at", OffsetDateTime.class), rs.getBoolean("back_entry"),
             rs.getString("back_entry_reason"), rs.getObject("back_entry_attested_by", UUID.class),
             rs.getObject("back_entry_attested_at", OffsetDateTime.class), rs.getString("terminated_reason"),
-            rs.getObject("terminated_at", OffsetDateTime.class));
+            rs.getObject("terminated_at", OffsetDateTime.class), rs.getObject("completed_at", OffsetDateTime.class),
+            rs.getObject("completed_by", UUID.class));
 
     /** An approved protocol version as a study needs it. */
     private record ProtocolRef(UUID versionId, String protocolNumber, int versionNo, String status, UUID productId,
@@ -383,7 +386,7 @@ public class StudyService {
                 current.createdAt(), current.updatedAt(), keepAttestation,
                 keepAttestation ? current.backEntryReason() : null,
                 keepAttestation ? current.backEntryAttestedBy() : null,
-                keepAttestation ? current.backEntryAttestedAt() : null, null, null);
+                keepAttestation ? current.backEntryAttestedAt() : null, null, null, null, null);
         List<FieldChange> changes = FieldDiff.between(current.auditMap(), after.auditMap());
         if (changes.isEmpty()) {
             return details(current, summary);
@@ -802,7 +805,8 @@ public class StudyService {
                 approved == null ? null : approved.toInstant(), siblings,
                 signatures.signaturesOf(STUDY_RECORD, r.id()),
                 approvals.progress(STUDY_RECORD, APPROVAL_KIND, r.id(), r.siteId()), r.createdAt().toInstant(),
-                updated == null ? null : updated.toInstant(), backEntry(r), terminated(r));
+                updated == null ? null : updated.toInstant(), backEntry(r), terminated(r),
+                completed(r));
     }
 
     private StudyDetails.BackEntry backEntry(Row r) {
@@ -818,6 +822,11 @@ public class StudyService {
         OffsetDateTime at = r.terminatedAt();
         return at == null ? null : new StudyDetails.Termination(Objects.requireNonNullElse(r.terminatedReason(), ""),
                 at.toInstant());
+    }
+
+    private StudyDetails.@Nullable Completion completed(Row r) {
+        OffsetDateTime at = r.completedAt();
+        return at == null ? null : new StudyDetails.Completion(at.toInstant(), userName(r.completedBy()));
     }
 
     private @Nullable String userName(@Nullable UUID userId) {

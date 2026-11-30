@@ -19,12 +19,12 @@ class SpecComparisonTest {
 
     private static SpecTest numeric(String code, @Nullable String lower, @Nullable String upper) {
         return new SpecTest(UUID.nameUUIDFromBytes(code.getBytes()), code, "ACTIVE", 1, code + " test", "NUMERIC", "%", 1,
-                1, num(lower), num(upper), null, null, null, true);
+                1, num(lower), num(upper), null, null, null, true, null, null, null, null);
     }
 
     private static SpecTest text(String code, String limit) {
         return new SpecTest(UUID.nameUUIDFromBytes(code.getBytes()), code, "ACTIVE", 1, code + " test", "TEXT", null, 1,
-                null, null, null, limit, null, null, false);
+                null, null, null, limit, null, null, false, null, null, null, null);
     }
 
     private static @Nullable BigDecimal num(@Nullable String s) {

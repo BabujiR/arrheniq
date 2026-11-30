@@ -313,6 +313,12 @@ export function StudyDetailPage() {
       <Grid>
         <Grid.Col span={{ base: 12, md: 8 }}>
           <Stack>
+            {d.completion && (
+              <Alert color="green" title={`Completed ${formatInstant(d.completion.at, site?.timeZone)}`}>
+                Every time point is completed, terminated or cancelled{d.completion.by ? ` (last by ${d.completion.by})` : ''}. Reopening an
+                approved result puts the study back in progress.
+              </Alert>
+            )}
             {d.termination && (
               <Alert color="red" title={`Terminated ${formatInstant(d.termination.at, site?.timeZone)}`}>
                 {d.termination.reason}

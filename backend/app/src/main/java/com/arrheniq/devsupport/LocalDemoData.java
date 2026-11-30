@@ -229,7 +229,8 @@ class LocalDemoData implements ApplicationRunner {
 
     private static SpecTestInput limit(Map<String, UUID> lib, String code, @Nullable String lower,
                                        @Nullable String upper, @Nullable String text) {
-        return new SpecTestInput(lib.get(code), null, null, null, null, num(lower), num(upper), text, null, null, null);
+        return new SpecTestInput(lib.get(code), null, null, null, null, num(lower), num(upper), text, null, null, null, null, null,
+                null, null);
     }
 
     private static List<TimePointInput> months(int[] values, int[] units) {

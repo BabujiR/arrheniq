@@ -24,6 +24,10 @@ const FIELD: Record<string, string> = {
   decimals: 'decimals',
   replicates: 'replicates',
   resultsFormat: 'results format',
+  varianceLowerPct: 'OOT fall %',
+  varianceUpperPct: 'OOT rise %',
+  replicateLower: 'replicate lower',
+  replicateUpper: 'replicate upper',
 };
 
 /** "lower limit 95 → 97", "upper limit none → 0.2" */

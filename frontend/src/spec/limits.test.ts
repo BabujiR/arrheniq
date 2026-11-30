@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SpecTest } from '../api/types';
-import { alertText, compareVersions, limitText } from './limits';
+import { alertText, compareVersions, limitText, ootText, replicateText } from './limits';
 
 const assay: SpecTest = {
   testMethodId: 'a',
@@ -18,6 +18,10 @@ const assay: SpecTest = {
   alertLower: 92,
   alertUpper: null,
   trendable: true,
+  varianceLowerPct: null,
+  varianceUpperPct: null,
+  replicateLower: null,
+  replicateUpper: null,
 };
 
 describe('limitText', () => {
@@ -41,5 +45,20 @@ describe('compareVersions', () => {
     expect([...changes.added]).toEqual(['w']);
     expect(changes.removed.map((t) => t.testCode)).toEqual(['DISS']);
     expect([...(changes.changed.get('a') ?? [])]).toEqual(['upperLimit']);
+  });
+});
+
+describe('ootText and replicateText', () => {
+  it('writes the OOT variance and replicate limits of a specification test', () => {
+    expect(ootText(assay)).toBe('');
+    expect(ootText({ varianceLowerPct: 2, varianceUpperPct: 1.5 })).toBe('fall ≥ 2 % · rise ≥ 1.5 %');
+    expect(replicateText({ ...assay, replicateLower: 75, replicateUpper: 125 })).toBe('each 75.0 – 125.0');
+    expect(replicateText({ replicateLower: 75, replicateUpper: null })).toBe('each ≥ 75');
+    expect(replicateText(assay)).toBe('');
+  });
+
+  it('highlights a changed OOT variance', () => {
+    const changes = compareVersions([assay], [{ ...assay, varianceLowerPct: 2 }]);
+    expect([...(changes.changed.get('a') ?? [])]).toEqual(['varianceLowerPct']);
   });
 });

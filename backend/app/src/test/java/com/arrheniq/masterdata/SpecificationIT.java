@@ -116,16 +116,19 @@ class SpecificationIT extends PostgresIntegrationTest {
         String specId = first(ID, body(created));
         String v1 = first(FIRST_VERSION_ID, body(created));
 
-        // draft: two-sided assay with alert limits, one-sided impurity (NMT 0.5 %), text limit for appearance
+        // draft: two-sided assay with alert limits, its own OOT fall % and replicate limits, one-sided impurity (NMT 0.5 %), text limit for appearance
         MvcResult saved = send(manager, put("/api/v1/spec-versions/" + v1), """
                 {"expectedVersion":0,"data":{"changeSummary":"Initial","tests":[
-                  {"testMethodId":"%s","lowerLimit":90.0,"upperLimit":110.0,"alertLower":92,"alertUpper":108},
+                  {"testMethodId":"%s","lowerLimit":90.0,"upperLimit":110.0,"alertLower":92,"alertUpper":108,
+                   "varianceLowerPct":2,"replicateLower":85,"replicateUpper":115},
                   {"testMethodId":"%s","upperLimit":0.5},
                   {"testMethodId":"%s","textLimit":"White, round, film-coated tablet"}]}}"""
                 .formatted(assay, impurity, appearance));
         assertEquals(200, saved.getResponse().getStatus(), body(saved));
         assertTrue(body(saved).contains("\"lowerLimit\":90.0") && body(saved).contains("\"unitCode\":\"%LC\"")
-                && body(saved).contains("\"textLimit\":\"White, round, film-coated tablet\""), body(saved));
+                && body(saved).contains("\"textLimit\":\"White, round, film-coated tablet\"")
+                && body(saved).contains("\"varianceLowerPct\":2,\"varianceUpperPct\":null,\"replicateLower\":85,"
+                + "\"replicateUpper\":115"), body(saved));
         assertEquals("1", first(VERSION, body(saved)));
 
         assertEquals(200, send(manager, post("/api/v1/spec-versions/" + v1 + "/submit"), "{\"expectedVersion\":1}")
@@ -146,14 +149,16 @@ class SpecificationIT extends PostgresIntegrationTest {
         MvcResult next = send(manager, post("/api/v1/specifications/" + specId + "/versions"), "");
         assertEquals(201, next.getResponse().getStatus(), body(next));
         String v2 = first(ID, body(next));
-        assertTrue(body(next).contains("\"versionNo\":2") && body(next).contains("\"upperLimit\":0.5"), body(next));
+        assertTrue(body(next).contains("\"versionNo\":2") && body(next).contains("\"upperLimit\":0.5")
+                && body(next).contains("\"replicateUpper\":115"), body(next));
         MvcResult another = send(manager, post("/api/v1/specifications/" + specId + "/versions"), "");
         assertEquals(409, another.getResponse().getStatus(), "one open version at a time");
         assertTrue(body(another).contains("ARQ-MD-020"), body(another));
 
         assertEquals(200, send(manager, put("/api/v1/spec-versions/" + v2), """
                 {"expectedVersion":0,"data":{"changeSummary":"Impurity B tightened per CC-2026-014","tests":[
-                  {"testMethodId":"%s","lowerLimit":90.0,"upperLimit":110.0,"alertLower":92,"alertUpper":108},
+                  {"testMethodId":"%s","lowerLimit":90.0,"upperLimit":110.0,"alertLower":92,"alertUpper":108,
+                   "varianceLowerPct":2,"replicateLower":85,"replicateUpper":115},
                   {"testMethodId":"%s","upperLimit":0.3},
                   {"testMethodId":"%s","textLimit":"White, round, film-coated tablet"}]}}"""
                 .formatted(assay, impurity, appearance)).getResponse().getStatus());

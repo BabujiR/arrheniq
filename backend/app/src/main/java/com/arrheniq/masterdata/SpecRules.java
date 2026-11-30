@@ -69,6 +69,9 @@ final class SpecRules {
                 v.ordered(f + "alertLower", in.alertLower(), in.alertUpper());
                 within(v, f + "alertLower", in.alertLower(), in.lowerLimit(), in.upperLimit());
                 within(v, f + "alertUpper", in.alertUpper(), in.lowerLimit(), in.upperLimit());
+                percent(v, f + "varianceLowerPct", in.varianceLowerPct());
+                percent(v, f + "varianceUpperPct", in.varianceUpperPct());
+                v.ordered(f + "replicateLower", in.replicateLower(), in.replicateUpper());
             } else {
                 unit = null;
                 decimals = null;
@@ -79,6 +82,10 @@ final class SpecRules {
                 v.absent(f + "upperLimit", in.upperLimit(), why);
                 v.absent(f + "alertLower", in.alertLower(), why);
                 v.absent(f + "alertUpper", in.alertUpper(), why);
+                v.absent(f + "varianceLowerPct", in.varianceLowerPct(), why);
+                v.absent(f + "varianceUpperPct", in.varianceUpperPct(), why);
+                v.absent(f + "replicateLower", in.replicateLower(), why);
+                v.absent(f + "replicateUpper", in.replicateUpper(), why);
                 v.maxLength(f + "textLimit", in.textLimit(), 500);
             }
             out.add(new SpecTest(lib.id(), lib.code(), lib.status(), (i + 1) * 10,
@@ -86,10 +93,19 @@ final class SpecRules {
                     numeric ? in.lowerLimit() : null, numeric ? in.upperLimit() : null,
                     numeric ? null : Validation.trimToNull(in.textLimit()),
                     numeric ? in.alertLower() : null, numeric ? in.alertUpper() : null,
-                    in.trendable() == null ? lib.trendable() : in.trendable()));
+                    in.trendable() == null ? lib.trendable() : in.trendable(),
+                    numeric ? in.varianceLowerPct() : null, numeric ? in.varianceUpperPct() : null,
+                    numeric ? in.replicateLower() : null, numeric ? in.replicateUpper() : null));
         }
         v.throwIfAny();
         return out;
+    }
+
+    /** An OOT variance: a change in % of the previous result, more than 0 and at most 100. */
+    private static void percent(Validation v, String field, @Nullable BigDecimal pct) {
+        if (pct != null && (pct.signum() <= 0 || pct.compareTo(BigDecimal.valueOf(100)) > 0)) {
+            v.add(field, "OUT_OF_RANGE", "a change of more than 0 and at most 100 %");
+        }
     }
 
     /** Alert limits lie inside the specification limits (they warn before a result fails). */

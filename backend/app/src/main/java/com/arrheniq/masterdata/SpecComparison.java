@@ -13,7 +13,7 @@ import java.util.Objects;
  * Compares two specification versions test by test (URS-MD-005): which tests are added or removed and how each
  * limit moves. A lower limit that goes up, or an upper limit that goes down, is TIGHTER (more results can fail);
  * the opposite is WIDER; adding a limit is tighter, removing one wider. Text limits, units, decimals and
- * replicates are CHANGED. Pure: no database, no clock.
+ * replicates are CHANGED. A smaller OOT variance % flags more results: TIGHTER; replicate limits move like limits. Pure: no database, no clock.
  */
 public final class SpecComparison {
 
@@ -63,6 +63,10 @@ public final class SpecComparison {
         other(f, "decimals", str(b.decimals()), str(a.decimals()));
         other(f, "replicates", String.valueOf(b.replicates()), String.valueOf(a.replicates()));
         other(f, "resultsFormat", b.resultsFormat(), a.resultsFormat());
+        upper(f, "varianceLowerPct", b.varianceLowerPct(), a.varianceLowerPct());
+        upper(f, "varianceUpperPct", b.varianceUpperPct(), a.varianceUpperPct());
+        lower(f, "replicateLower", b.replicateLower(), a.replicateLower());
+        upper(f, "replicateUpper", b.replicateUpper(), a.replicateUpper());
         return f;
     }
 

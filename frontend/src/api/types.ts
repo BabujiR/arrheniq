@@ -220,6 +220,12 @@ export interface SpecTest {
   alertLower: number | null;
   alertUpper: number | null;
   trendable: boolean;
+  /** OOT when a result falls / rises by at least this % against the previous time point (null: library default) */
+  varianceLowerPct: number | null;
+  varianceUpperPct: number | null;
+  /** each replicate must lie within these (null: none) */
+  replicateLower: number | null;
+  replicateUpper: number | null;
 }
 
 export interface SpecTestInput {
@@ -234,6 +240,10 @@ export interface SpecTestInput {
   alertLower?: number | null;
   alertUpper?: number | null;
   trendable?: boolean | null;
+  varianceLowerPct?: number | null;
+  varianceUpperPct?: number | null;
+  replicateLower?: number | null;
+  replicateUpper?: number | null;
 }
 
 export interface SpecVersionDetails {
@@ -406,6 +416,8 @@ export interface StudyDetails {
   /** URS-STU-007: pastPullDates is filled for studies not yet approved; non-empty means attestation is needed */
   backEntry: { attested: boolean; reason: string | null; attestedBy: string | null; attestedAt: string | null; pastPullDates: string[] };
   termination: { reason: string; at: string } | null;
+  /** when the last time point settled (status COMPLETED) */
+  completion: { at: string; by: string | null } | null;
 }
 
 export type PullState = 'UPCOMING' | 'DUE' | 'OVERDUE' | 'BACK_ENTRY' | 'PULLED' | 'IN_TESTING' | 'COMPLETED' | 'TERMINATED' | 'CANCELLED';

@@ -12,6 +12,7 @@ import com.arrheniq.kernel.security.CurrentUserHolder;
 import com.arrheniq.kernel.security.RequirePermission;
 import com.arrheniq.study.StudyDetails;
 import com.arrheniq.study.StudyService;
+import com.arrheniq.study.StudyProgressChanged;
 import com.arrheniq.study.StudySummary;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -253,6 +254,7 @@ public class ScheduleService {
         if (n != 1) {
             throw ApiException.versionConflict();
         }
+        events.publishEvent(new StudyProgressChanged(studyId, null));   // it may have been the last open one
         return schedule(studyId);
     }
 

@@ -1,9 +1,11 @@
 import { ActionIcon, Badge, Group, NumberInput, Select, Table, Text, TextInput, Tooltip } from '@mantine/core';
 import type { SpecTest, TestMethod } from '../api/types';
 import { IconPlus, IconRemove } from '../components/icons';
-import { alertText, limitText, type VersionChanges } from './limits';
+import { alertText, limitText, ootText, replicateText, type VersionChanges } from './limits';
 
-type NumField = 'lowerLimit' | 'upperLimit' | 'alertLower' | 'alertUpper' | 'decimals' | 'replicates';
+type NumField =
+  | 'lowerLimit' | 'upperLimit' | 'alertLower' | 'alertUpper' | 'decimals' | 'replicates'
+  | 'varianceLowerPct' | 'varianceUpperPct' | 'replicateLower' | 'replicateUpper';
 
 const toNum = (v: string | number): number | null => (v === '' ? null : typeof v === 'number' ? v : Number(v));
 
@@ -26,6 +28,10 @@ export function rowFromLibrary(m: TestMethod, sortOrder: number): SpecTest {
     alertLower: numeric ? m.defaultAlertLower : null,
     alertUpper: numeric ? m.defaultAlertUpper : null,
     trendable: m.trendable,
+    varianceLowerPct: null,
+    varianceUpperPct: null,
+    replicateLower: null,
+    replicateUpper: null,
   };
 }
 
@@ -41,8 +47,9 @@ interface Props {
 
 /**
  * The tests of a specification version. Read-only: acceptance criterion as written ("NMT 0.5 %"), with changes
- * against the previous version highlighted. Editable (DRAFT): limits, alert limits, unit, decimals, replicates,
- * order; add tests from the library, remove tests.
+ * against the previous version highlighted. Editable (DRAFT): limits, alert limits, OOT variance % (empty: the
+ * test library's default), replicate limits, unit, decimals, replicates, order; add tests from the library, remove
+ * tests.
  */
 export function SpecTestEditor({ rows, editable, onChange, errors, library, changes }: Props) {
   const update = (i: number, patch: Partial<SpecTest>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -54,7 +61,7 @@ export function SpecTestEditor({ rows, editable, onChange, errors, library, chan
     onChange(next);
   };
   const err = (i: number, field: string) => errors[`tests[${i}].${field}`];
-  const num = (i: number, field: NumField, row: SpecTest, width: number, placeholder?: string) => (
+  const num = (i: number, field: NumField, row: SpecTest, width: number, placeholder?: string, allowNegative = true) => (
     <NumberInput
       size="xs"
       w={width}
@@ -63,9 +70,15 @@ export function SpecTestEditor({ rows, editable, onChange, errors, library, chan
       value={row[field] ?? ''}
       error={err(i, field)}
       onChange={(v) => update(i, { [field]: toNum(v) } as Partial<SpecTest>)}
-      allowNegative
+      allowNegative={allowNegative}
     />
   );
+  const byId = new Map(library.map((m) => [m.id, m]));
+  /** the library's OOT default, shown as the placeholder of an empty OOT field */
+  const ootDefault = (row: SpecTest, field: 'defaultVarianceLowerPct' | 'defaultVarianceUpperPct', side: string) => {
+    const d = byId.get(row.testMethodId)?.[field];
+    return d == null ? side : `${d} (lib.)`;
+  };
   const changed = (row: SpecTest, ...fields: (keyof SpecTest)[]) =>
     changes && (changes.added.has(row.testMethodId) || fields.some((f) => changes.changed.get(row.testMethodId)?.has(f)));
   const mark = (on: boolean | undefined) => (on ? { backgroundColor: 'var(--mantine-color-yellow-light)' } : undefined);
@@ -77,7 +90,7 @@ export function SpecTestEditor({ rows, editable, onChange, errors, library, chan
 
   return (
     <>
-      <Table.ScrollContainer minWidth={editable ? 980 : 640}>
+      <Table.ScrollContainer minWidth={editable ? 1260 : 760}>
         <Table verticalSpacing={editable ? 6 : 'sm'} highlightOnHover={!editable}>
           <Table.Thead>
             <Table.Tr>
@@ -85,6 +98,12 @@ export function SpecTestEditor({ rows, editable, onChange, errors, library, chan
               <Table.Th>Test</Table.Th>
               <Table.Th>{editable ? 'Lower / upper limit or text' : 'Acceptance criterion'}</Table.Th>
               <Table.Th>Alert limits</Table.Th>
+              <Table.Th>
+                <Tooltip label="OOT when a result falls / rises by at least this % against the previous time point. Empty: the test library's default." multiline w={260}>
+                  <span>OOT % (fall / rise)</span>
+                </Tooltip>
+              </Table.Th>
+              <Table.Th>Replicate limits</Table.Th>
               {editable && <Table.Th>Unit</Table.Th>}
               {editable && <Table.Th>Dec.</Table.Th>}
               <Table.Th>Replicates</Table.Th>
@@ -167,6 +186,36 @@ export function SpecTestEditor({ rows, editable, onChange, errors, library, chan
                     </Group>
                   ) : null}
                 </Table.Td>
+                <Table.Td style={mark(changed(row, 'varianceLowerPct', 'varianceUpperPct'))}>
+                  {!editable ? (
+                    <Text size="sm" c="dimmed">
+                      {ootText(row)}
+                    </Text>
+                  ) : row.resultsFormat === 'NUMERIC' ? (
+                    <Group gap={4} wrap="nowrap">
+                      {num(i, 'varianceLowerPct', row, 72, ootDefault(row, 'defaultVarianceLowerPct', 'fall'), false)}
+                      <Text size="xs" c="dimmed">
+                        /
+                      </Text>
+                      {num(i, 'varianceUpperPct', row, 72, ootDefault(row, 'defaultVarianceUpperPct', 'rise'), false)}
+                    </Group>
+                  ) : null}
+                </Table.Td>
+                <Table.Td style={mark(changed(row, 'replicateLower', 'replicateUpper'))}>
+                  {!editable ? (
+                    <Text size="sm" c="dimmed">
+                      {replicateText(row)}
+                    </Text>
+                  ) : row.resultsFormat === 'NUMERIC' ? (
+                    <Group gap={4} wrap="nowrap">
+                      {num(i, 'replicateLower', row, 72, 'each ≥')}
+                      <Text size="xs" c="dimmed">
+                        –
+                      </Text>
+                      {num(i, 'replicateUpper', row, 72, 'each ≤')}
+                    </Group>
+                  ) : null}
+                </Table.Td>
                 {editable && (
                   <Table.Td>
                     {row.resultsFormat === 'NUMERIC' && (
@@ -207,7 +256,7 @@ export function SpecTestEditor({ rows, editable, onChange, errors, library, chan
             {changes?.removed.map((row) => (
               <Table.Tr key={`removed-${row.testMethodId}`} style={{ opacity: 0.6 }}>
                 <Table.Td />
-                <Table.Td colSpan={editable ? 7 : 4}>
+                <Table.Td colSpan={editable ? 9 : 6}>
                   <Group gap={6}>
                     <Badge size="xs" color="red">
                       removed

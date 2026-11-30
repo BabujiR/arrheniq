@@ -17,7 +17,8 @@ public record StudyDetails(StudySummary study, long version, @Nullable LocalDate
                            int unitsPlaced, int reserveUnits, @Nullable String fillUnitCode,
                            @Nullable String scheduleAlgorithm, @Nullable Instant approvedAt, List<Sibling> siblings,
                            List<Signature> signatures, ApprovalService.Progress approval, Instant createdAt,
-                           @Nullable Instant updatedAt, BackEntry backEntry, @Nullable Termination termination) {
+                           @Nullable Instant updatedAt, BackEntry backEntry, @Nullable Termination termination,
+                           @Nullable Completion completion) {
 
     /**
      * Back-entry (URS-STU-007): whether it is attested, why, by whom and when; for a study not yet approved also
@@ -25,6 +26,9 @@ public record StudyDetails(StudySummary study, long version, @Nullable LocalDate
      */
     public record BackEntry(boolean attested, @Nullable String reason, @Nullable String attestedBy,
                             @Nullable Instant attestedAt, List<String> pastPullDates) { }
+
+    /** When the last time point settled and who settled it (S5.6). */
+    public record Completion(Instant at, @Nullable String by) { }
 
     /** Why and when the study was terminated (URS-STU-009). */
     public record Termination(String reason, Instant at) { }

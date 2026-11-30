@@ -46,9 +46,32 @@ export function alertText(t: Pick<SpecTest, 'alertLower' | 'alertUpper'> & Parti
   return '';
 }
 
+/** OOT variance as written: "fall ≥ 2 % · rise ≥ 3 %"; empty when the test library's defaults apply. */
+export function ootText(t: Pick<SpecTest, 'varianceLowerPct' | 'varianceUpperPct'>): string {
+  return [
+    t.varianceLowerPct == null ? null : `fall ≥ ${t.varianceLowerPct} %`,
+    t.varianceUpperPct == null ? null : `rise ≥ ${t.varianceUpperPct} %`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** Replicate limits as written: "each 75 – 125", "each ≥ 75"; empty when there are none. */
+export function replicateText(t: Pick<SpecTest, 'replicateLower' | 'replicateUpper'> & Partial<Pick<SpecTest, 'decimals'>>): string {
+  const lo = t.replicateLower == null ? null : fmt(t.replicateLower, t.decimals);
+  const hi = t.replicateUpper == null ? null : fmt(t.replicateUpper, t.decimals);
+  if (lo != null && hi != null) {
+    return `each ${lo} – ${hi}`;
+  }
+  if (lo != null) {
+    return `each ≥ ${lo}`;
+  }
+  return hi != null ? `each ≤ ${hi}` : '';
+}
+
 const COMPARED: (keyof SpecTest)[] = [
   'displayName', 'unitCode', 'replicates', 'decimals', 'lowerLimit', 'upperLimit', 'textLimit', 'alertLower',
-  'alertUpper', 'trendable', 'sortOrder',
+  'alertUpper', 'trendable', 'sortOrder', 'varianceLowerPct', 'varianceUpperPct', 'replicateLower', 'replicateUpper',
 ];
 
 export interface VersionChanges {

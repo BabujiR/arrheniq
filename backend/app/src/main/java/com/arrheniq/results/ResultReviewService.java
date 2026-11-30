@@ -16,9 +16,11 @@ import com.arrheniq.kernel.security.CurrentUserHolder;
 import com.arrheniq.kernel.security.ReauthEvidence;
 import com.arrheniq.kernel.security.RequirePermission;
 import com.arrheniq.kernel.security.SiteScope;
+import com.arrheniq.study.StudyProgressChanged;
 import com.arrheniq.study.StudyService;
 import com.arrheniq.study.StudySummary;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -81,9 +83,11 @@ public class ResultReviewService {
     private final SignatureService signatures;
     private final AuditService audit;
     private final Access access;
+    private final ApplicationEventPublisher events;
 
     ResultReviewService(JdbcClient jdbc, StudyService studies, ResultEntryService entry, ResultRules rules,
-                        ReviewNotices notices, SignatureService signatures, AuditService audit, Access access) {
+                        ReviewNotices notices, SignatureService signatures, AuditService audit, Access access,
+                        ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.studies = studies;
         this.entry = entry;
@@ -92,6 +96,7 @@ public class ResultReviewService {
         this.signatures = signatures;
         this.audit = audit;
         this.access = access;
+        this.events = events;
     }
 
     // ------------------------------------------------------------------ queue
@@ -307,6 +312,9 @@ public class ResultReviewService {
         if (!finalStep) {
             notices.reviewersOf(s, timepointId, tp.label(), true);
         }
+        if (complete) {
+            events.publishEvent(new StudyProgressChanged(s.id(), null));   // the study may be complete now
+        }
         return entry.timepoint(timepointId);
     }
 
@@ -391,7 +399,7 @@ public class ResultReviewService {
         Tp tp = lockedTimepoint(r.timepointId());
         StudySummary s = studies.get(tp.studyId()).study();
         access.requireAt("result.edit_approved", s.siteId());
-        if (r.approvedAt() == null || !s.status().equals("APPROVED")) {
+        if (r.approvedAt() == null || !(s.status().equals("APPROVED") || s.status().equals("COMPLETED"))) {
             throw ApiException.invalidState(r.status(), "REOPEN");
         }
         if (expectedVersion == null || expectedVersion != r.version()) {
@@ -429,6 +437,9 @@ public class ResultReviewService {
             bumpTimepoint(tp.id(), me);
         }
         record(s, "RESULT_REOPEN", why, "APPROVED", changes);
+        if (tp.status().equals("COMPLETED")) {
+            events.publishEvent(new StudyProgressChanged(s.id(), why));   // a completed study is open again
+        }
         UUID analyst = r.analyst();
         if (analyst != null && !analyst.equals(me)) {
             notices.analystOf(s, tp.id(), tp.label(), resultId, r.testName(), analyst, "RESULT_REOPENED", why,

@@ -1093,6 +1093,51 @@ class StudyIT extends PostgresIntegrationTest {
     }
 
     /**
+     * S5.6: a study is completed when none of its time points is left to pull or test (completed, terminated or
+     * cancelled); the stability managers are told; reopening an approved result puts it back in progress.
+     */
+    @Test
+    @Requirement({"URS-STU-005", "URS-REV-005"})
+    void aStudyIsCompletedWhenNothingIsLeftAndReopenedWithAResult() throws Exception {
+        Actor analyst = actor("ana", "Ann Analyst", List.of(role("ANALYST", "S1")));
+        Actor reviewer = actor("rev", "Rita Reviewer", List.of(role("REVIEWER_L1", "S1")));
+        LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
+        String study = approvedStudy(protocolWithUnits(), "CH-02", today.minusDays(1));
+        String sixM = chunk(body(call(manager, get("/api/v1/studies/" + study + "/schedule"))), "\"label\":\"6M\"");
+        ok(send(manager, post("/api/v1/study-timepoints/" + first(ID, sixM) + "/cancel"), "{\"expectedVersion\":"
+                + first(Pattern.compile("\"version\":(\\d+)"), sixM) + ",\"reason\":\"Not needed for this lot\"}"));
+        assertTrue(body(call(manager, get("/api/v1/studies/" + study))).contains("\"status\":\"APPROVED\""),
+                "Initial and 3M are still to do");
+
+        String last = null;
+        for (String label : List.of("Initial", "3M")) {
+            String tp = timepoint(study, label);
+            ok(pull(manager, today, tp, 0, null, null, label.equals("3M") ? "Pulled early, last pull" : null));
+            ok(startTesting(analyst, today, tp, 1));
+            String path = "/api/v1/study-timepoints/" + tp + "/results";
+            last = first(ID, body(call(analyst, get(path))));
+            ok(saveResult(analyst, last, 0, "\"99.6\", \"100.0\"", today));
+            ok(send(analyst, post("/api/v1/test-results/" + last + "/submit"), "{\"expectedVersion\":1}"));
+            ok(sign(reviewer, "review", tp, version(body(call(reviewer, get(path)))), last, 2));
+            ok(sign(approver, "approve-results", tp, version(body(call(approver, get(path)))), last, 3));
+        }
+        String completed = body(call(manager, get("/api/v1/studies/" + study)));
+        assertTrue(completed.contains("\"status\":\"COMPLETED\"") && completed.contains("\"completion\":{\"at\":")
+                && completed.contains("\"by\":\"Quinn Approver\""), completed);
+        assertTrue(body(call(manager, get("/api/v1/notifications"))).contains("Study completed: "),
+                "the stability managers are told");
+
+        String reopened = body(send(approver, post("/api/v1/test-results/" + last + "/reopen"),
+                "{\"expectedVersion\":4,\"reason\":\"Replicate 2 transcribed wrongly\"}"));
+        assertTrue(reopened.contains("\"status\":\"IN_TESTING\""), reopened);
+        String again = body(call(manager, get("/api/v1/studies/" + study)));
+        assertTrue(again.contains("\"status\":\"APPROVED\"") && again.contains("\"completion\":null"), again);
+        List<String> trail = auditTrail("STUDY", UUID.fromString(study));
+        assertTrue(trail.stream().anyMatch(a -> a.startsWith("STUDY_COMPLETE"))
+                && trail.stream().anyMatch(a -> a.startsWith("STUDY_REOPEN")), trail.toString());
+    }
+
+    /**
      * S5.5: approved results become an evaluation: the choices and data offered, the input snapshot sent to the
      * statistics engine with its hash, the output stored (or the engine's refusal, FAILED), immutable, and signed by
      * someone other than who ran it.
