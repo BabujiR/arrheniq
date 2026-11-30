@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Specification summary (reports-catalog: specification summary; URS-RPT-001): one specification version with
+     its tests and acceptance criteria, OOT and replicate limits, and its signatures. -->
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <title th:text="${doc.title}">Specification</title>
+    <meta name="subject" th:attr="content=${doc.documentNumber}"/>
+    <style th:utext="${css}"></style>
+</head>
+<body>
+<div th:replace="~{common :: header}"></div>
+<div th:replace="~{common :: footer}"></div>
+<div th:replace="~{common :: watermark}"></div>
+
+<h1 th:text="${doc.title}">Specification</h1>
+<div class="subtitle" th:text="${doc.subtitle}">subtitle</div>
+
+<table class="facts">
+    <tr><td class="k">Product</td><td th:text="${spec.product}">P</td></tr>
+    <tr><td class="k">Specification</td><td th:text="${spec.specification}">S</td></tr>
+    <tr><td class="k">Version</td><td th:text="${spec.version + ' · ' + status}">1</td></tr>
+    <tr><td class="k">Effective from</td><td th:text="${effectiveFrom}">date</td></tr>
+    <tr th:if="${!spec.changeSummary.isEmpty()}"><td class="k">Change summary</td><td th:text="${spec.changeSummary}">x</td></tr>
+</table>
+
+<h2>Tests and acceptance criteria</h2>
+<table class="grid">
+    <thead>
+    <tr>
+        <th>#</th>
+        <th>Test</th>
+        <th>Acceptance criterion</th>
+        <th>Alert limits</th>
+        <th>OOT</th>
+        <th>Replicate limits</th>
+        <th class="num">Replicates</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="t, i : ${tests}">
+        <td th:text="${i.count}">1</td>
+        <td><b th:text="${t.code}">ASSAY</b><br/><span th:text="${t.name}">Assay</span></td>
+        <td th:text="${t.criterion}">95.0 – 105.0 %</td>
+        <td th:text="${t.alert}"></td>
+        <td th:text="${t.oot}"></td>
+        <td th:text="${t.replicate}"></td>
+        <td class="num" th:text="${t.replicates}">2</td>
+    </tr>
+    </tbody>
+</table>
+<p class="muted" th:if="${tests.isEmpty()}">This version has no tests.</p>
+
+<h2>Electronic signatures</h2>
+<table class="grid" th:unless="${signatures.isEmpty()}">
+    <thead>
+    <tr><th>Meaning</th><th>Signed by</th><th>Signed on</th><th>Status</th><th>Comment</th></tr>
+    </thead>
+    <tbody>
+    <tr th:each="s : ${signatures}">
+        <td th:text="${s.meaning}">Approved</td>
+        <td th:text="${s.name}">name</td>
+        <td th:text="${s.at}">date</td>
+        <td th:text="${s.status}">VALID</td>
+        <td th:text="${s.comment}"></td>
+    </tr>
+    </tbody>
+</table>
+<p class="muted" th:if="${signatures.isEmpty()}">Not signed.</p>
+</body>
+</html>

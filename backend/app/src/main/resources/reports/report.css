@@ -1,0 +1,39 @@
+/* ArrheniQ reports (ADR 0020): US Letter, Liberation Sans, header and footer on every page (URS-RPT-002). */
+@page {
+    size: letter;
+    margin: 30mm 15mm 24mm 15mm;
+    @top-left { content: element(header); }
+    @bottom-left { content: element(footer); }
+    @bottom-right {
+        content: "Page " counter(page) " of " counter(pages);
+        font-family: "Liberation Sans";
+        font-size: 7.5pt;
+        color: #555555;
+        vertical-align: top;
+        padding-top: 3mm;
+    }
+}
+body { font-family: "Liberation Sans"; font-size: 9pt; color: #1a1a1a; line-height: 1.35; }
+#header { position: running(header); width: 100%; }
+#footer { position: running(footer); width: 100%; font-size: 7.5pt; color: #555555; padding-top: 3mm; }
+.head { width: 100%; border-bottom: 1.2pt solid #2b2f77; padding-bottom: 2mm; }
+.head td { vertical-align: bottom; padding: 0; }
+.company { font-weight: bold; font-size: 10pt; color: #2b2f77; }
+.site { font-size: 8pt; color: #555555; }
+.docid { text-align: right; font-size: 8pt; color: #333333; }
+.docid b { font-size: 9pt; color: #1a1a1a; }
+h1 { font-size: 14pt; margin: 0 0 1mm 0; color: #1a1a1a; }
+.subtitle { font-size: 9.5pt; color: #444444; margin-bottom: 5mm; }
+h2 { font-size: 10.5pt; margin: 6mm 0 2mm 0; color: #2b2f77; page-break-after: avoid; }
+table.grid { width: 100%; border-collapse: collapse; -fs-table-paginate: paginate; }
+table.grid th { text-align: left; font-weight: bold; background-color: #eceef8; border-bottom: 0.8pt solid #9aa0cf;
+    padding: 1.5mm 2mm; font-size: 8pt; }
+table.grid td { border-bottom: 0.5pt solid #d9d9d9; padding: 1.5mm 2mm; vertical-align: top; }
+table.grid tr { page-break-inside: avoid; }
+table.facts { border-collapse: collapse; margin-bottom: 2mm; }
+table.facts td { padding: 0.8mm 6mm 0.8mm 0; vertical-align: top; }
+table.facts td.k { color: #555555; }
+.num { text-align: right; }
+.muted { color: #666666; }
+.watermark { position: fixed; top: 95mm; left: 10mm; width: 180mm; text-align: center; font-size: 64pt;
+    font-weight: bold; color: #f0d9d9; transform: rotate(-30deg); z-index: -1; }
