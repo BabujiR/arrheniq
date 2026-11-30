@@ -37,7 +37,8 @@ def test_everything_else_needs_the_apps_token(client, secret):
     assert client.get("/v1/algorithms").status_code == 401
     assert client.post("/v1/engine/summary.stats@1.0.0", content=b"{}").status_code == 401
     listed = client.get("/v1/algorithms", headers=bearer(secret)).json()
-    assert {"id": "summary.stats", "version": "1.0.0"}.items() <= listed["algorithms"][0].items()
+    refs = {f"{a['id']}@{a['version']}" for a in listed["algorithms"]}
+    assert {"summary.stats@1.0.0", "q1e.shelf-life@1.0.0", "estar.single-regression@1.0.0"} <= refs
 
 
 @pytest.mark.urs("URS-EVA-005")
