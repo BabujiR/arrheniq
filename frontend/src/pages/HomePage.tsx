@@ -3,14 +3,18 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Button, Card, Group, SimpleGrid, Skeleton, Stack, Text, ThemeIcon, UnstyledButton } from '@mantine/core';
 import { keys, productsApi, protocolsApi, specificationsApi, testMethodsApi } from '../api/masterdata';
-import type { Product } from '../api/types';
+import { pullKeys, schedulingApi } from '../api/scheduling';
+import { studiesApi, studyKeys } from '../api/studies';
+import type { Product, PullItem } from '../api/types';
 import { useSession } from '../auth/SessionProvider';
 import { EmptyState } from '../components/EmptyState';
 import { formatInstant } from '../components/format';
-import { IconApproved, IconCalendar, IconCheck, IconDraft, IconHome, IconPlus, IconProduct, IconReview, IconSpec, IconTest } from '../components/icons';
+import { IconApproved, IconArchive, IconCalendar, IconCheck, IconDraft, IconHome, IconList, IconPlus, IconProduct, IconPull, IconReview, IconSpec, IconStudy, IconTest } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
 import { useCountUp } from '../components/useCountUp';
+import { addDays, weekStart } from '../scheduling/pullCalendar';
+import { formatDay, todayIso } from '../scheduling/pullDates';
 
 /** One thing on a work list: a product, a specification version or a protocol version. */
 interface WorkItem {
@@ -54,13 +58,41 @@ export function HomePage() {
     enabled: canView,
   });
 
+  const studies = useQuery({
+    queryKey: studyKeys.list({}),
+    queryFn: () => studiesApi.list({}),
+    enabled: can('study.view'),
+  });
+
+  const awaitingWitness = useQuery({
+    queryKey: ['destructions-awaiting-witness'],
+    queryFn: () => studiesApi.awaitingMyWitness(),
+    enabled: can('schedule.view'),
+  });
+  const week = weekStart(todayIso());
+  const pulls = useQuery({
+    queryKey: pullKeys.range(week, addDays(week, 6)),
+    queryFn: () => schedulingApi.pulls(week, addDays(week, 6)),
+    enabled: can('schedule.view'),
+  });
+
   const all = products.data ?? [];
   const count = (status: Product['status']) => all.filter((p) => p.status === status).length;
   const firstName = me.displayName.split(' ')[0] ?? me.displayName;
-  const loading = products.isPending || tests.isPending || specs.isPending || protocols.isPending;
+  const loading = products.isPending || tests.isPending || specs.isPending || protocols.isPending || studies.isLoading;
 
   // work lists across products, specifications and protocols, limited to what this user may act on
   const items = (status: 'DRAFT' | 'IN_REVIEW', kind: 'manage' | 'approve'): WorkItem[] => [
+    ...(can(kind === 'manage' ? 'study.create' : 'study.approve') ? (studies.data ?? []) : [])
+      .filter((st) => st.status === status)
+      .map((st) => ({
+        key: `t-${st.id}`,
+        icon: <IconStudy size={16} />,
+        title: `Study ${st.studyCode} · ${st.productCode} lot ${st.lotNumber}`,
+        detail: `Study · ${st.conditionLabel}`,
+        status,
+        open: () => void navigate({ to: '/studies/$studyId', params: { studyId: st.id } }),
+      })),
     ...(can(`product.${kind}`) ? all : [])
       .filter((p) => p.status === status)
       .map((p) => ({
@@ -93,18 +125,30 @@ export function HomePage() {
         open: () => void navigate({ to: '/protocols/$protocolId', params: { protocolId: pr.id }, search: { v: pr.openVersionId! } }),
       })),
   ];
-  const waiting = items('IN_REVIEW', 'approve');
+  const waiting = [
+    ...(awaitingWitness.data ?? []).map((w) => ({
+      key: `w-${w.entryId}`,
+      icon: <IconArchive size={16} />,
+      title: `Witness destruction · study ${w.studyCode} · ${w.productCode} lot ${w.lotNumber}`,
+      detail: `${w.units} units, ${w.method}, by ${w.destroyedBy} on ${formatDay(w.destroyedOn)}`,
+      status: 'SIGN',
+      open: () => void navigate({ to: '/studies/$studyId', params: { studyId: w.studyId } }),
+    })),
+    ...items('IN_REVIEW', 'approve'),
+  ];
   const drafts = items('DRAFT', 'manage');
-  const canApproveAny = can('product.approve') || can('spec.approve') || can('protocol.approve');
-  const canManageAny = can('product.manage') || can('spec.manage') || can('protocol.manage');
+  const canApproveAny = can('product.approve') || can('spec.approve') || can('protocol.approve') || can('study.approve');
+  const canManageAny = can('product.manage') || can('spec.manage') || can('protocol.manage') || can('study.create');
   const inReviewTotal =
     count('IN_REVIEW') +
     (specs.data ?? []).filter((x) => x.openStatus === 'IN_REVIEW').length +
-    (protocols.data ?? []).filter((x) => x.openStatus === 'IN_REVIEW').length;
+    (protocols.data ?? []).filter((x) => x.openStatus === 'IN_REVIEW').length +
+    (studies.data ?? []).filter((x) => x.status === 'IN_REVIEW').length;
   const draftTotal =
     count('DRAFT') +
     (specs.data ?? []).filter((x) => x.openStatus === 'DRAFT').length +
-    (protocols.data ?? []).filter((x) => x.openStatus === 'DRAFT').length;
+    (protocols.data ?? []).filter((x) => x.openStatus === 'DRAFT').length +
+    (studies.data ?? []).filter((x) => x.status === 'DRAFT').length;
 
   return (
     <Stack gap="lg">
@@ -128,9 +172,9 @@ export function HomePage() {
       )}
 
       <SimpleGrid cols={{ base: 1, md: 2 }}>
-        {canApproveAny && (
+        {(canApproveAny || (awaitingWitness.data?.length ?? 0) > 0) && (
           <Card withBorder radius="md" className="arq-fade-in">
-            <CardTitle icon={<IconReview />} color="yellow" title="Waiting for your approval" />
+            <CardTitle icon={<IconReview />} color="yellow" title="Waiting for your signature" />
             <WorkList loading={loading} items={waiting} empty={
               <EmptyState icon={<IconCheck />} title="All caught up" hint="Nothing is waiting for your approval." />
             } />
@@ -146,9 +190,17 @@ export function HomePage() {
           </Card>
         )}
 
+        {can('schedule.view') && <PullsThisWeek loading={pulls.isPending} pulls={pulls.data?.pulls ?? []}
+                                                 onOpen={() => void navigate({ to: '/pulls' })} />}
+
         <Card withBorder radius="md" className="arq-fade-in">
           <CardTitle icon={<IconPlus />} color="arqIndigo" title="Quick actions" />
           <Group>
+            {can('study.create') && (
+              <Button leftSection={<IconStudy />} variant="light" onClick={() => void navigate({ to: '/studies/new' })}>
+                Log in study
+              </Button>
+            )}
             {can('product.manage') && (
               <Button leftSection={<IconProduct />} variant="light"
                       onClick={() => void navigate({ to: '/products', search: { new: '1' } })}>
@@ -162,7 +214,7 @@ export function HomePage() {
               </Button>
             )}
             {canView && (
-              <Button variant="subtle" onClick={() => void navigate({ to: '/products' })}>
+              <Button leftSection={<IconList />} variant="light" onClick={() => void navigate({ to: '/products' })}>
                 Browse products
               </Button>
             )}
@@ -194,6 +246,61 @@ function StatCard(props: { label: string; value: number; icon: ReactNode; color:
         </ThemeIcon>
       </Group>
     </Card>
+  );
+}
+
+/** This week's pulls at a glance (URS-SCH-005): overdue, due now, still to come; the next few, linked to the list. */
+function PullsThisWeek({ loading, pulls, onOpen }: { loading: boolean; pulls: PullItem[]; onOpen: () => void }) {
+  const overdue = pulls.filter((p) => p.state === 'OVERDUE').length;
+  const due = pulls.filter((p) => p.state === 'DUE').length;
+  const upcoming = pulls.filter((p) => p.state === 'UPCOMING').length;
+  return (
+    <Card withBorder radius="md" className="arq-fade-in">
+      <Group justify="space-between" align="flex-start">
+        <CardTitle icon={<IconPull />} color={overdue > 0 ? 'red' : 'teal'} title="Pulls this week" />
+        <Button variant="subtle" size="compact-sm" onClick={onOpen}>
+          Open work list
+        </Button>
+      </Group>
+      {loading ? (
+        <Skeleton h={80} />
+      ) : pulls.length === 0 ? (
+        <EmptyState icon={<IconCheck />} title="No pulls this week" hint="Nothing is due or overdue at your sites." />
+      ) : (
+        <Stack gap="xs">
+          <Group gap="lg">
+            <PullCount label="Overdue" value={overdue} color={overdue > 0 ? 'red' : 'dimmed'} />
+            <PullCount label="Due now" value={due} color={due > 0 ? 'yellow.8' : 'dimmed'} />
+            <PullCount label="Later this week" value={upcoming} color="dimmed" />
+          </Group>
+          <Stack gap={2}>
+            {pulls.slice(0, 5).map((p) => (
+              <UnstyledButton key={p.timepointId} onClick={onOpen} className="arq-card-link" p={4} style={{ borderRadius: 6 }}>
+                <Group justify="space-between" wrap="nowrap">
+                  <Text size="sm" lineClamp={1}>
+                    {formatDay(p.pullDate)} · {p.studyCode} {p.label} · {p.productCode} lot {p.lotNumber} · {p.storageLocationCode}
+                  </Text>
+                  <StatusBadge status={p.state} />
+                </Group>
+              </UnstyledButton>
+            ))}
+          </Stack>
+        </Stack>
+      )}
+    </Card>
+  );
+}
+
+function PullCount({ label, value, color }: { label: string; value: number; color: string }) {
+  return (
+    <div>
+      <Text fz={22} fw={700} c={color} lh={1.1}>
+        {value}
+      </Text>
+      <Text size="xs" c="dimmed">
+        {label}
+      </Text>
+    </div>
   );
 }
 

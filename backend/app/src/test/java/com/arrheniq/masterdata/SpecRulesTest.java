@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,14 +33,14 @@ class SpecRulesTest {
 
     private static SpecTestInput numeric(UUID id, String lower, String upper) {
         return new SpecTestInput(id, null, null, null, null, lower == null ? null : new BigDecimal(lower),
-                upper == null ? null : new BigDecimal(upper), null, null, null, null);
+                upper == null ? null : new BigDecimal(upper), null, null, null, null, null, null, null, null);
     }
 
     @Test
     void twoSidedOneSidedAndTextLimitsWithLibraryDefaults() {
         List<SpecTest> tests = SpecRules.validate(List.of(numeric(ASSAY, "90.0", "110.0"), numeric(IMPURITY, null, "0.5"),
                 new SpecTestInput(APPEARANCE, "Description", null, null, null, null, null, "White, round tablet",
-                        null, null, null)), LIBRARY, Set.of());
+                        null, null, null, null, null, null, null)), LIBRARY, Set.of());
         assertEquals(3, tests.size());
         SpecTest assay = tests.get(0);
         assertEquals("Assay", assay.displayName());
@@ -57,9 +58,9 @@ class SpecRulesTest {
         ApiException e = assertThrows(ApiException.class, () -> SpecRules.validate(List.of(
                 numeric(ASSAY, "110", "90"),
                 new SpecTestInput(IMPURITY, null, null, null, null, null, new BigDecimal("0.5"), "NMT", null,
-                        new BigDecimal("0.6"), null),
+                        new BigDecimal("0.6"), null, null, null, null, null),
                 new SpecTestInput(APPEARANCE, null, "%", null, null, new BigDecimal("1"), null, null, null, null,
-                        null),
+                        null, null, null, null, null),
                 numeric(ASSAY, "90", "110"),
                 numeric(OLD, null, null),
                 numeric(UUID.randomUUID(), null, null)), LIBRARY, Set.of()));
@@ -72,6 +73,30 @@ class SpecRulesTest {
         assertTrue(fields.contains("tests[3].testMethodId:DUPLICATE"), fields.toString());
         assertTrue(fields.contains("tests[4].testMethodId:RETIRED"), fields.toString());
         assertTrue(fields.contains("tests[5].testMethodId:UNKNOWN"), fields.toString());
+    }
+
+    @Test
+    @Requirement({"URS-RES-005", "URS-OOT-001"})
+    void ootVarianceAndReplicateLimitsArePerSpecificationTest() {
+        List<SpecTest> tests = SpecRules.validate(List.of(new SpecTestInput(ASSAY, null, null, null, null,
+                new BigDecimal("95"), new BigDecimal("105"), null, null, null, null, new BigDecimal("2"),
+                new BigDecimal("1.5"), new BigDecimal("90"), new BigDecimal("110"))), LIBRARY, Set.of());
+        SpecTest assay = tests.getFirst();
+        assertEquals(new BigDecimal("2"), assay.varianceLowerPct());
+        assertEquals(new BigDecimal("110"), assay.replicateUpper());
+        assertEquals(new BigDecimal("90"), SpecTest.content(tests).get("test.ASSAY.replicateLower"));
+        assertFalse(SpecTest.content(SpecRules.validate(List.of(numeric(ASSAY, "95", "105")), LIBRARY, Set.of()))
+                .containsKey("test.ASSAY.varianceLowerPct"), "unset: not in the signed content");
+
+        ApiException e = assertThrows(ApiException.class, () -> SpecRules.validate(List.of(
+                new SpecTestInput(ASSAY, null, null, null, null, null, null, null, null, null, null,
+                        BigDecimal.ZERO, new BigDecimal("150"), new BigDecimal("110"), new BigDecimal("90")),
+                new SpecTestInput(APPEARANCE, null, null, null, null, null, null, "White", null, null, null,
+                        new BigDecimal("5"), null, new BigDecimal("1"), null)), LIBRARY, Set.of()));
+        List<String> fields = e.errors().stream().map(err -> err.field() + ":" + err.code()).toList();
+        assertEquals(List.of("tests[0].varianceLowerPct:OUT_OF_RANGE", "tests[0].varianceUpperPct:OUT_OF_RANGE",
+                "tests[0].replicateLower:ORDER", "tests[1].varianceLowerPct:NOT_ALLOWED",
+                "tests[1].replicateLower:NOT_ALLOWED"), fields);
     }
 
     @Test

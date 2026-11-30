@@ -1,13 +1,29 @@
 import { Outlet, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
 import { SessionProvider } from './auth/SessionProvider';
 import { AppLayout } from './layout/AppLayout';
+import { DestructionFormPage } from './pages/DestructionFormPage';
 import { HomePage } from './pages/HomePage';
 import { ListsPage } from './pages/ListsPage';
 import { ProtocolDetailPage } from './pages/ProtocolDetailPage';
 import { ProtocolsPage } from './pages/ProtocolsPage';
+import { PullsPage } from './pages/PullsPage';
+import { TestingPage } from './pages/TestingPage';
+import { FlaggedResultsPage } from './pages/FlaggedResultsPage';
+import { ImportResultsPage } from './pages/ImportResultsPage';
+import { ReviewPage } from './pages/ReviewPage';
+import { EvaluationDetailPage } from './pages/EvaluationDetailPage';
+import { EvaluationsPage } from './pages/EvaluationsPage';
+import { NewEvaluationPage } from './pages/NewEvaluationPage';
+import { ReportsPage } from './pages/ReportsPage';
+import { ResultsEntryPage } from './pages/ResultsEntryPage';
+import { SchedulingSettingsPage } from './pages/SchedulingSettingsPage';
+import { StudiesPage } from './pages/StudiesPage';
+import { StudyDetailPage } from './pages/StudyDetailPage';
+import { StudyLoginPage } from './pages/StudyLoginPage';
 import { SpecificationDetailPage } from './pages/SpecificationDetailPage';
 import { SpecificationsPage } from './pages/SpecificationsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { str } from './searchParams';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { SignedOutPage } from './pages/SignedOutPage';
@@ -64,7 +80,6 @@ const testMethodsRoute = createRoute({
 
 const listsRoute = createRoute({ getParentRoute: () => appRoute, path: '/lists', component: ListsPage });
 
-const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 /** `?new=1&productId=…` opens the create dialog for a product (from the product page). */
 const specificationsRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -105,6 +120,70 @@ const protocolRoute = createRoute({
   }),
 });
 
+const studiesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/studies',
+  component: StudiesPage,
+});
+const studyLoginRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/studies/new',
+  component: StudyLoginPage,
+  validateSearch: (search: Record<string, unknown>): { productId?: string; copyFrom?: string } => ({
+    productId: str(search.productId),
+    copyFrom: str(search.copyFrom),
+  }),
+});
+const studyRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/studies/$studyId',
+  component: StudyDetailPage,
+  validateSearch: (search: Record<string, unknown>): { signing?: string } => ({ signing: str(search.signing) }),
+});
+
+const destructionFormRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/studies/$studyId/destruction/$entryId',
+  component: DestructionFormPage,
+});
+
+const pullsRoute = createRoute({ getParentRoute: () => appRoute, path: '/pulls', component: PullsPage });
+const testingRoute = createRoute({ getParentRoute: () => appRoute, path: '/testing', component: TestingPage });
+const reviewRoute = createRoute({ getParentRoute: () => appRoute, path: '/review', component: ReviewPage });
+const importResultsRoute = createRoute({ getParentRoute: () => appRoute, path: '/import-results', component: ImportResultsPage });
+const flaggedRoute = createRoute({ getParentRoute: () => appRoute, path: '/flagged', component: FlaggedResultsPage });
+/** `?signing=1` marks the return from re-authentication (a review or approval signature). */
+const resultsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/results/$timepointId',
+  component: ResultsEntryPage,
+  validateSearch: (search: Record<string, unknown>): { signing?: string } => ({ signing: str(search.signing) }),
+});
+
+const evaluationsRoute = createRoute({ getParentRoute: () => appRoute, path: '/evaluations', component: EvaluationsPage });
+const newEvaluationRoute = createRoute({ getParentRoute: () => appRoute, path: '/evaluations/new', component: NewEvaluationPage });
+/** `?signing=1` marks the return from re-authentication (the evaluation's signature). */
+const evaluationRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/evaluations/$evaluationId',
+  component: EvaluationDetailPage,
+  validateSearch: (search: Record<string, unknown>): { signing?: string } => ({ signing: str(search.signing) }),
+});
+
+/** `?signing=1` marks the return from re-authentication (a report's signature). */
+const reportsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/reports',
+  component: ReportsPage,
+  validateSearch: (search: Record<string, unknown>): { signing?: string } => ({ signing: str(search.signing) }),
+});
+
+const schedulingSettingsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/settings/scheduling',
+  component: SchedulingSettingsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   signedOutRoute,
   welcomeRoute,
@@ -116,6 +195,21 @@ const routeTree = rootRoute.addChildren([
     specificationRoute,
     protocolsRoute,
     protocolRoute,
+    studiesRoute,
+    studyLoginRoute,
+    studyRoute,
+    destructionFormRoute,
+    pullsRoute,
+    testingRoute,
+    resultsRoute,
+    flaggedRoute,
+    importResultsRoute,
+    reviewRoute,
+    evaluationsRoute,
+    newEvaluationRoute,
+    evaluationRoute,
+    reportsRoute,
+    schedulingSettingsRoute,
     testMethodsRoute,
     listsRoute,
   ]),

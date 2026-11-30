@@ -1,0 +1,40 @@
+{
+  "about": "Reference datasets for q1e.poolability (URS-EVA-002): three primary batches of an assay with each outcome of the poolability tests, and two batches of an impurity. Times in months. Checked by tests/test_poolability.py against an independent least-squares calculation, and by validation/r/poolability.R against R (lm, anova, predict, uniroot).",
+  "datasets": [
+    {
+      "id": "pooled",
+      "about": "Equal slopes and intercepts: one line for all batches.",
+      "input": {"batches": [
+        {"id": "A", "points": [{"time": 0, "value": 100.1}, {"time": 3, "value": 99.8}, {"time": 6, "value": 99.3}, {"time": 9, "value": 99.1}, {"time": 12, "value": 98.6}, {"time": 18, "value": 97.9}]},
+        {"id": "B", "points": [{"time": 0, "value": 100.1}, {"time": 3, "value": 99.7}, {"time": 6, "value": 99.4}, {"time": 9, "value": 99.0}, {"time": 12, "value": 98.7}, {"time": 18, "value": 97.9}]},
+        {"id": "C", "points": [{"time": 0, "value": 100.2}, {"time": 3, "value": 99.7}, {"time": 6, "value": 99.5}, {"time": 9, "value": 99.0}, {"time": 12, "value": 98.5}, {"time": 18, "value": 98.0}]}],
+        "lowerLimit": 95.0, "upperLimit": 105.0}
+    },
+    {
+      "id": "common-slope",
+      "about": "Equal slopes, different intercepts (batch B starts lower): common slope, batch intercepts.",
+      "input": {"batches": [
+        {"id": "A", "points": [{"time": 0, "value": 101.2}, {"time": 3, "value": 100.8}, {"time": 6, "value": 100.5}, {"time": 9, "value": 100.0}, {"time": 12, "value": 99.7}, {"time": 18, "value": 98.9}]},
+        {"id": "B", "points": [{"time": 0, "value": 99.4}, {"time": 3, "value": 99.1}, {"time": 6, "value": 98.6}, {"time": 9, "value": 98.3}, {"time": 12, "value": 97.9}, {"time": 18, "value": 97.2}]},
+        {"id": "C", "points": [{"time": 0, "value": 100.3}, {"time": 3, "value": 99.9}, {"time": 6, "value": 99.6}, {"time": 9, "value": 99.2}, {"time": 12, "value": 98.7}, {"time": 18, "value": 98.1}]}],
+        "lowerLimit": 95.0, "upperLimit": 105.0}
+    },
+    {
+      "id": "separate",
+      "about": "Different slopes (batch B degrades faster): separate lines, the shelf life from the worst batch.",
+      "input": {"batches": [
+        {"id": "A", "points": [{"time": 0, "value": 100.1}, {"time": 3, "value": 99.9}, {"time": 6, "value": 99.7}, {"time": 9, "value": 99.6}, {"time": 12, "value": 99.3}, {"time": 18, "value": 99.0}]},
+        {"id": "B", "points": [{"time": 0, "value": 100.0}, {"time": 3, "value": 99.4}, {"time": 6, "value": 98.7}, {"time": 9, "value": 98.1}, {"time": 12, "value": 97.6}, {"time": 18, "value": 96.3}]},
+        {"id": "C", "points": [{"time": 0, "value": 100.2}, {"time": 3, "value": 99.7}, {"time": 6, "value": 99.3}, {"time": 9, "value": 98.9}, {"time": 12, "value": 98.4}, {"time": 18, "value": 97.6}]}],
+        "lowerLimit": 95.0, "upperLimit": 105.0}
+    },
+    {
+      "id": "impurity-two-batches",
+      "about": "Total impurities, not more than 1.0 %, two batches with different numbers of results: one-sided bound.",
+      "input": {"batches": [
+        {"id": "P-1", "points": [{"time": 0, "value": 0.10}, {"time": 3, "value": 0.14}, {"time": 6, "value": 0.19}, {"time": 9, "value": 0.25}, {"time": 12, "value": 0.29}]},
+        {"id": "P-2", "points": [{"time": 0, "value": 0.12}, {"time": 3, "value": 0.18}, {"time": 6, "value": 0.21}, {"time": 9, "value": 0.28}, {"time": 12, "value": 0.33}, {"time": 18, "value": 0.45}]}],
+        "upperLimit": 1.0, "at": [0, 6, 12, 18, 24, 36, 48]}
+    }
+  ]
+}

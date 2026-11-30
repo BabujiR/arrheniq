@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_AGE_MS, rememberPendingSignature, takePendingSignature, type PendingSignature } from './pendingSignature';
+import {
+  MAX_AGE_MS,
+  rememberPendingSignature,
+  takeAnyPendingSignature,
+  takePendingSignature,
+  type PendingSignature,
+} from './pendingSignature';
 
 function memoryStore() {
   const data = new Map<string, string>();
@@ -26,5 +32,18 @@ describe('pending signature', () => {
     expect(takePendingSignature('PRODUCT', 'p2', 1000, s)).toBeUndefined();
     rememberPendingSignature(pending, s);
     expect(takePendingSignature('PRODUCT', 'p1', 1001 + MAX_AGE_MS, s)).toBeUndefined();
+  });
+
+  it('can be taken whatever its record, with its action and payload, once', () => {
+    const s = memoryStore();
+    const witness: PendingSignature = {
+      recordType: 'INVENTORY_ENTRY', recordId: 'e1', expectedVersion: 0, comment: '', action: 'WITNESS',
+      payload: { studyId: 's1' }, createdAt: 1000,
+    };
+    rememberPendingSignature(witness, s);
+    expect(takeAnyPendingSignature(1000, s)).toEqual(witness);
+    expect(takeAnyPendingSignature(1000, s)).toBeUndefined();
+    rememberPendingSignature(witness, s);
+    expect(takeAnyPendingSignature(1001 + MAX_AGE_MS, s)).toBeUndefined();
   });
 });

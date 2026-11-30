@@ -6,7 +6,9 @@
 #   postgres  PostgreSQL 16, bootstrapped with arrheniq_* roles + database (passwords match application-local.yml)
 #   keycloak  test identity provider (OIDC) with realm "arrheniq-dev": stands in for Cognito / customer IdPs
 #   mailpit   catches outgoing email (notifications) with a web UI
-# Object storage (S3 with object lock) is added in the slice that first stores documents.
+#   stats     the statistics engine arrheniq-stats (stats/, ADR 0002); build needs stats/uv.lock (uv lock)
+#   documents S3-compatible object storage with Object Lock for generated reports (RustFS, ADR 0020);
+#             console http://localhost:9001 (arrheniq-local / local-documents-secret)
 # DEV ONLY: all passwords here are local test values. Never reuse them.
 name: arrheniq-local
 
@@ -43,6 +45,28 @@ services:
       # ArrheniQ-branded sign-in page (realm loginTheme "arrheniq"); theme caching is off in start-dev
       - ./keycloak/themes/arrheniq:/opt/keycloak/themes/arrheniq:ro
 
+  stats:
+    build: ../../stats
+    environment:
+      ARQ_STATS_SECRET: local-stats-secret-0123456789abcdef   # DEV ONLY; same as application-local.yml
+    ports:
+      - "8090:8090"
+
+  documents:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: arrheniq-local
+      RUSTFS_SECRET_KEY: local-documents-secret    # DEV ONLY; same as application-local.yml
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+    command: ["/data"]
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # console
+    volumes:
+      - documents:/data
+
   mailpit:
     image: axllent/mailpit:latest
     ports:
@@ -51,3 +75,4 @@ services:
 
 volumes:
   pgdata:
+  documents:

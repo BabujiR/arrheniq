@@ -3,6 +3,8 @@ package com.arrheniq.devsupport;
 import com.arrheniq.kernel.security.LocalUserContext;
 import com.arrheniq.kernel.tenancy.TenantContext;
 import com.arrheniq.kernel.tenancy.TenantContextHolder;
+import com.arrheniq.masterdata.DictionaryService;
+import com.arrheniq.masterdata.DictionaryValueInput;
 import com.arrheniq.masterdata.ProductDetails;
 import com.arrheniq.masterdata.ProductInput;
 import com.arrheniq.masterdata.ProductService;
@@ -65,10 +67,12 @@ class LocalDemoData implements ApplicationRunner {
     private final ProductService products;
     private final SpecificationService specs;
     private final ProtocolService protocols;
+    private final DictionaryService dictionaries;
 
     LocalDemoData(@Value("${arrheniq.dev.demo-data:true}") boolean enabled, JdbcClient jdbc,
                   PlatformTransactionManager txManager, LocalUserContext users, TestMethodService tests,
-                  ProductService products, SpecificationService specs, ProtocolService protocols) {
+                  ProductService products, SpecificationService specs, ProtocolService protocols,
+                  DictionaryService dictionaries) {
         this.enabled = enabled;
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(txManager);
@@ -77,11 +81,16 @@ class LocalDemoData implements ApplicationRunner {
         this.products = products;
         this.specs = specs;
         this.protocols = protocols;
+        this.dictionaries = dictionaries;
     }
 
     @Override
     public void run(ApplicationArguments args) {
-        if (!enabled || exists(LocalDevData.TENANT_A, "MET-500")) {
+        if (!enabled) {
+            return;
+        }
+        storageLocations();
+        if (exists(LocalDevData.TENANT_A, "MET-500")) {
             return;
         }
         try {
@@ -96,17 +105,46 @@ class LocalDemoData implements ApplicationRunner {
         }
     }
 
+    /**
+     * Stability chambers at site NJ (list STORAGE_LOCATION, needed for study login, S2.2). Added on its own when
+     * missing, so databases created before S2.2 get them without a reset.
+     */
+    private void storageLocations() {
+        try {
+            boolean any = inTenant(LocalDevData.TENANT_A, () -> jdbc.sql("""
+                    SELECT EXISTS (SELECT 1 FROM app.dictionary_value dv
+                                     JOIN app.dictionary d ON d.tenant_id = dv.tenant_id AND d.id = dv.dictionary_id
+                                    WHERE d.code = 'STORAGE_LOCATION' AND dv.deleted_at IS NULL)
+                    """).query(Boolean.class).single());
+            if (any) {
+                return;
+            }
+            UUID nj = siteId(LocalDevData.TENANT_A, "NJ");
+            users.runAs(LocalDevData.TENANT_A, "smanager", () -> {
+                dictionaries.create("STORAGE_LOCATION", new DictionaryValueInput("CH-01",
+                        "Chamber 1 · 25 °C / 60 % RH", "Walk-in, building 2", 10, nj, null));
+                dictionaries.create("STORAGE_LOCATION", new DictionaryValueInput("CH-02",
+                        "Chamber 2 · 40 °C / 75 % RH", "Reach-in, building 2", 20, nj, null));
+                dictionaries.create("STORAGE_LOCATION", new DictionaryValueInput("CH-03",
+                        "Chamber 3 · 30 °C / 65 % RH", "Reach-in, building 2", 30, nj, null));
+            });
+            LOG.info("Demo storage locations created");
+        } catch (RuntimeException e) {
+            LOG.warn("Demo storage locations not created", e);
+        }
+    }
+
     // ------------------------------------------------------------------ tenant A
 
     private void tenantA(UUID site) {
         Map<String, UUID> lib = new HashMap<>();
-        lib.put("ASSAY", numeric("ASSAY", "Assay (HPLC)", "TM-001 rev 4", "PCT_LC", 2, 1, "95", "105", "97", "103"));
-        lib.put("IMP-B", numeric("IMP-B", "Impurity B (HPLC)", "TM-002 rev 2", "PCT", 1, 2, null, "0.2", null, "0.15"));
-        lib.put("IMP-TOT", numeric("IMP-TOT", "Total impurities (HPLC)", "TM-002 rev 2", "PCT", 1, 2, null, "1.0", null,
+        lib.put("ASSAY", numeric("ASSAY", "Assay (HPLC)", "TM-001 rev 4", "%LC", 2, 1, "95", "105", "97", "103"));
+        lib.put("IMP-B", numeric("IMP-B", "Impurity B (HPLC)", "TM-002 rev 2", "%", 1, 2, null, "0.2", null, "0.15"));
+        lib.put("IMP-TOT", numeric("IMP-TOT", "Total impurities (HPLC)", "TM-002 rev 2", "%", 1, 2, null, "1.0", null,
                 "0.8"));
-        lib.put("DISS", numeric("DISS", "Dissolution, Q at 30 min", "TM-003 rev 1", "PCT", 6, 0, "80", null, "85", null));
-        lib.put("KF", numeric("KF", "Water content (Karl Fischer)", "TM-004 rev 1", "PCT", 1, 1, null, "3.0", null, "2.5"));
-        lib.put("PH", numeric("PH", "pH", "TM-005 rev 1", "PH", 1, 1, "3.0", "4.5", null, null));
+        lib.put("DISS", numeric("DISS", "Dissolution, Q at 30 min", "TM-003 rev 1", "%", 6, 0, "80", null, "85", null));
+        lib.put("KF", numeric("KF", "Water content (Karl Fischer)", "TM-004 rev 1", "%", 1, 1, null, "3.0", null, "2.5"));
+        lib.put("PH", numeric("PH", "pH", "TM-005 rev 1", null, 1, 1, "3.0", "4.5", null, null));
         lib.put("APPEAR", text("APPEAR", "Appearance (visual)", "TM-010 rev 1", "Conforms to description"));
 
         // MET-500: the walkthrough product. Submitted, so QA approves it first.
@@ -170,14 +208,14 @@ class LocalDemoData implements ApplicationRunner {
     // ------------------------------------------------------------------ tenant B (shows tenant isolation)
 
     private void tenantB(UUID site) {
-        numeric("ASSAY", "Assay (UPLC)", "B-SOP-17", "PCT_LC", 2, 1, "90", "110", null, null);
+        numeric("ASSAY", "Assay (UPLC)", "B-SOP-17", "%LC", 2, 1, "90", "110", null, null);
         products.create(new ProductInput(site, "CIP-250", "Ciprofloxacin 250 mg tablets", null, "DRUG_PRODUCT",
                 "FC_TABLET", "250 mg", "ESTABLISHED", 36, "MONTH", false));
     }
 
     // ------------------------------------------------------------------ helpers
 
-    private UUID numeric(String code, String name, String ref, String unit, int replicates, int decimals,
+    private UUID numeric(String code, String name, String ref, @Nullable String unit, int replicates, int decimals,
                          @Nullable String lower, @Nullable String upper, @Nullable String alertLower,
                          @Nullable String alertUpper) {
         return tests.create(new TestMethodInput(code, name, ref, null, "NUMERIC", unit, replicates, decimals,
@@ -191,7 +229,8 @@ class LocalDemoData implements ApplicationRunner {
 
     private static SpecTestInput limit(Map<String, UUID> lib, String code, @Nullable String lower,
                                        @Nullable String upper, @Nullable String text) {
-        return new SpecTestInput(lib.get(code), null, null, null, null, num(lower), num(upper), text, null, null, null);
+        return new SpecTestInput(lib.get(code), null, null, null, null, num(lower), num(upper), text, null, null, null, null, null,
+                null, null);
     }
 
     private static List<TimePointInput> months(int[] values, int[] units) {

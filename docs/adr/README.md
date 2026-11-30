@@ -21,5 +21,6 @@
 | [0017](0017-maven-multi-module-build-for-the-backend.md) | Maven multi-module build for the backend | Accepted |
 | [0018](0018-browser-login-user-matching-and-per-request-authorization.md) | Browser login, user matching and per-request authorization | Accepted (pending review) |
 | [0019](0019-sql-write-models-for-gxp-records-and-signature-flow.md) | SQL write models for GxP records; e-signature flow for approvals | Accepted (**pending founder review**) |
+| [0020](0020-reports-thymeleaf-openhtmltopdf-poi-and-worm-storage.md) | Reports with Thymeleaf, openhtmltopdf and Apache POI; generated documents in WORM object storage | Accepted (storage **pending founder review**) |
 
 Template: Context → Decision → Consequences → Alternatives. A superseded ADR is never deleted; it's marked *Superseded by ADR nnnn*.

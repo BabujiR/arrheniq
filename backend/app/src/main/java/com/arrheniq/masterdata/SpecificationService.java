@@ -51,7 +51,7 @@ public class SpecificationService {
 
     private static final String SUMMARY_SELECT = """
             SELECT s.id, s.spec_number, s.title, s.product_id, p.code AS product_code, p.name AS product_name,
-                   p.site_id, ev.version_no AS effective_no, ev.effective_from,
+                   p.site_id, ev.version_no AS effective_no, ev.effective_from, ev.id AS effective_id,
                    ov.id AS open_id, ov.version_no AS open_no, ov.status AS open_status
               FROM app.specification s
               JOIN app.product p ON p.tenant_id = s.tenant_id AND p.id = s.product_id
@@ -68,7 +68,8 @@ public class SpecificationService {
             rs.getObject("product_id", UUID.class), rs.getString("product_code"), rs.getString("product_name"),
             rs.getObject("site_id", UUID.class), rs.getObject("effective_no", Integer.class),
             rs.getObject("effective_from", LocalDate.class), rs.getObject("open_id", UUID.class),
-            rs.getObject("open_no", Integer.class), rs.getString("open_status"));
+            rs.getObject("open_no", Integer.class), rs.getString("open_status"),
+            rs.getObject("effective_id", UUID.class));
 
     /** A version row (without tests). */
     private record VersionRow(UUID id, long version, UUID specificationId, int versionNo, String status,
@@ -90,7 +91,13 @@ public class SpecificationService {
             rs.getInt("sort_order"), rs.getString("display_name"), rs.getString("results_format"),
             rs.getString("unit_code"), rs.getInt("replicates"), rs.getObject("decimals", Integer.class),
             rs.getBigDecimal("lower_limit"), rs.getBigDecimal("upper_limit"), rs.getString("text_limit"),
-            rs.getBigDecimal("alert_lower"), rs.getBigDecimal("alert_upper"), rs.getBoolean("trendable"));
+            rs.getBigDecimal("alert_lower"), rs.getBigDecimal("alert_upper"), rs.getBoolean("trendable"),
+            rs.getBigDecimal("variance_lower_pct"), rs.getBigDecimal("variance_upper_pct"),
+            rs.getBigDecimal("replicate_lower"), rs.getBigDecimal("replicate_upper"));
+
+    /** spec_test.replicate_rule from the two replicate limits: {"lower": …, "upper": …}, NULL when neither. */
+    private static final String REPLICATE_RULE = "NULLIF(jsonb_strip_nulls(jsonb_build_object("
+            + "'lower', CAST(? AS numeric), 'upper', CAST(? AS numeric))), '{}'::jsonb)";
 
     private final JdbcClient jdbc;
     private final AuditService audit;
@@ -508,28 +515,31 @@ public class SpecificationService {
                 jdbc.sql("""
                         INSERT INTO app.spec_test (tenant_id, id, created_by, spec_version_id, test_method_id,
                             sort_order, display_name, results_format, unit_code, replicates, decimals, lower_limit,
-                            upper_limit, text_limit, alert_lower, alert_upper, trendable)
-                        VALUES (app.current_tenant(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """)
+                            upper_limit, text_limit, alert_lower, alert_upper, trendable, variance_lower_pct,
+                            variance_upper_pct, replicate_rule)
+                        VALUES (app.current_tenant(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, %s)
+                        """.formatted(REPLICATE_RULE))
                     // as a list: optional limits are stored as NULL (JdbcClient's varargs are declared non-null)
                     .params(Arrays.asList(UUID.randomUUID(), me, versionId, t.testMethodId(), t.sortOrder(),
                             t.displayName(), t.resultsFormat(), t.unitCode(), t.replicates(), t.decimals(),
                             t.lowerLimit(), t.upperLimit(), t.textLimit(), t.alertLower(), t.alertUpper(),
-                            t.trendable()))
+                            t.trendable(), t.varianceLowerPct(), t.varianceUpperPct(), t.replicateLower(),
+                            t.replicateUpper()))
                     .update();
             } else {
                 jdbc.sql("""
                         UPDATE app.spec_test SET sort_order = ?, display_name = ?, unit_code = ?, replicates = ?,
                             decimals = ?, lower_limit = ?, upper_limit = ?, text_limit = ?, alert_lower = ?,
-                            alert_upper = ?, trendable = ?, deleted_at = NULL, deleted_by = NULL,
-                            delete_reason = NULL, version = version + 1, updated_at = clock_timestamp(),
-                            updated_by = ?
+                            alert_upper = ?, trendable = ?, variance_lower_pct = ?, variance_upper_pct = ?,
+                            replicate_rule = %s, deleted_at = NULL, deleted_by = NULL, delete_reason = NULL,
+                            version = version + 1, updated_at = clock_timestamp(), updated_by = ?
                          WHERE id = ?
-                        """)
+                        """.formatted(REPLICATE_RULE))
                     // as a list: optional limits are stored as NULL (JdbcClient's varargs are declared non-null)
                     .params(Arrays.asList(t.sortOrder(), t.displayName(), t.unitCode(), t.replicates(), t.decimals(),
                             t.lowerLimit(), t.upperLimit(), t.textLimit(), t.alertLower(), t.alertUpper(),
-                            t.trendable(), me, rowId))
+                            t.trendable(), t.varianceLowerPct(), t.varianceUpperPct(), t.replicateLower(),
+                            t.replicateUpper(), me, rowId))
                     .update();
             }
         }
@@ -564,7 +574,12 @@ public class SpecificationService {
         return jdbc.sql("""
                 SELECT t.test_method_id, m.code AS test_code, m.status AS test_status, t.sort_order, t.display_name,
                        t.results_format, t.unit_code, t.replicates, t.decimals, t.lower_limit, t.upper_limit,
-                       t.text_limit, t.alert_lower, t.alert_upper, t.trendable
+                       t.text_limit, t.alert_lower, t.alert_upper, t.trendable, t.variance_lower_pct,
+                       t.variance_upper_pct,
+                       CASE WHEN jsonb_typeof(t.replicate_rule -> 'lower') = 'number'
+                            THEN (t.replicate_rule ->> 'lower')::numeric END AS replicate_lower,
+                       CASE WHEN jsonb_typeof(t.replicate_rule -> 'upper') = 'number'
+                            THEN (t.replicate_rule ->> 'upper')::numeric END AS replicate_upper
                   FROM app.spec_test t
                   JOIN app.test_method m ON m.tenant_id = t.tenant_id AND m.id = t.test_method_id
                  WHERE t.spec_version_id = ? AND t.deleted_at IS NULL
@@ -603,7 +618,8 @@ public class SpecificationService {
                  WHERE p.specification_id = ? AND p.version_no < ? AND p.deleted_at IS NULL
                    AND t.deleted_at IS NULL
                 """)
-            .params(v.specificationId(), v.versionNo()).query(UUID.class).list());
+            .params(v.specificationId(), v.versionNo())
+            .query((rs, _) -> Objects.requireNonNull(rs.getObject(1, UUID.class))).list());
     }
 
     /** What is compared for the audit trail of a draft. */

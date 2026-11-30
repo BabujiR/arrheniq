@@ -47,6 +47,18 @@ server:
         same-site: lax
 
 arrheniq:
+  # the statistics engine arrheniq-stats (ADR 0002); the secret is shared with it, from the secret store
+  stats:
+    base-url: ${ARQ_STATS_URL:http://localhost:8090}
+    secret: ${ARQ_STATS_SECRET:}
+    timeout: 30s
+  # generated reports (ADR 0020): S3 with Object Lock; bucket, credentials and retention from the hosting
+  documents:
+    store: s3
+    bucket: ${ARQ_DOCUMENTS_BUCKET:arrheniq-documents}
+    region: ${ARQ_DOCUMENTS_REGION:us-east-1}
+    lock-mode: COMPLIANCE
+    retention-days: ${ARQ_DOCUMENTS_RETENTION_DAYS:3650}
   security:
     registration-id: arrheniq
     base-domain: ${ARQ_BASE_DOMAIN:}

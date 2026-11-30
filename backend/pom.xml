@@ -46,6 +46,9 @@
         <!-- SECURITY OVERRIDE: commons-codec 1.22.1 (test scope, via spring-boot-starter-webmvc-test) has
              CVE-2026-119078 and CVE-2026-124077, fixed in 1.23.0. Remove once the Spring Boot BOM manages >= 1.23.0. -->
         <commons-codec.version>1.23.0</commons-codec.version>
+        <!-- reports (ADR 0020) -->
+        <openhtmltopdf.version>1.2.0</openhtmltopdf.version>
+        <awssdk.version>2.59.2</awssdk.version>
     </properties>
 
     <dependencyManagement>
@@ -54,6 +57,13 @@
                 <groupId>org.springframework.modulith</groupId>
                 <artifactId>spring-modulith-bom</artifactId>
                 <version>${spring-modulith.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${awssdk.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>

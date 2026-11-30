@@ -113,6 +113,55 @@ export const IconCalendar = (p: P) => (
   </Svg>
 );
 
+/** Pull: a sample vial lifted out of its tray, with an arrow up. */
+export const IconPull = (p: P) => (
+  <Svg name="pull" {...p}>
+    <rect className="d" x="3.5" y="15" width="17" height="5.5" rx="1.5" />
+    <rect x="3.5" y="15" width="17" height="5.5" rx="1.5" />
+    <path d="M10 13V5.5a2 2 0 0 1 4 0V13" />
+    <path d="M10 9h4" />
+    <path className="arrow" d="m17 7 1.5-2.5L20 7M18.5 4.5v6" />
+  </Svg>
+);
+
+/** Bell: notifications. */
+export const IconBell = (p: P) => (
+  <Svg name="bell" {...p}>
+    <path className="d" d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" />
+    <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" />
+    <path d="M10 20.5a2 2 0 0 0 4 0" />
+  </Svg>
+);
+
+/** Download: an arrow into a tray. */
+export const IconDownload = (p: P) => (
+  <Svg name="download" {...p}>
+    <path d="M12 4v10M8 10l4 4 4-4" />
+    <path d="M4.5 15.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3" />
+  </Svg>
+);
+
+/** Study: a stability chamber with its shelves and a thermometer. */
+export const IconStudy = (p: P) => (
+  <Svg name="study" {...p}>
+    <rect className="d" x="4" y="3" width="16" height="18" rx="2.5" />
+    <rect x="4" y="3" width="16" height="18" rx="2.5" />
+    <path d="M4 9h11M4 15h11" />
+    <path d="M17.5 6.5v8.2" />
+    <circle cx="17.5" cy="16.3" r="1.3" />
+  </Svg>
+);
+
+/** Settings: a gear. */
+export const IconSettings = (p: P) => (
+  <Svg name="settings" {...p}>
+    <circle className="d" cx="12" cy="12" r="3" />
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" />
+    <circle cx="12" cy="12" r="6.2" />
+  </Svg>
+);
+
 export const IconPlus = (p: P) => (
   <Svg name="plus" {...p}>
     <path d="M12 5v14M5 12h14" />
@@ -154,6 +203,14 @@ export const IconReject = (p: P) => (
   <Svg name="reject" {...p}>
     <path d="M9 14 4.5 9.5 9 5" />
     <path d="M4.5 9.5h10a5 5 0 0 1 0 10H11" />
+  </Svg>
+);
+
+/** Remove a row or column from an editor (not a workflow step). */
+export const IconRemove = (p: P) => (
+  <Svg name="remove" {...p}>
+    <path d="M6 6l12 12" />
+    <path d="M18 6 6 18" />
   </Svg>
 );
 
@@ -249,5 +306,37 @@ export const IconExpand = (p: P) => (
     <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
     <path d="M9 4.5v15" />
     <path className="chev" d="m13 9.5 2.5 2.5-2.5 2.5" />
+  </Svg>
+);
+
+/** Flag: a pennant on a pole (OOS / OOT results). */
+export const IconFlag = (p: P) => (
+  <Svg name="flag" {...p}>
+    <path className="d" d="M6 4h11l-2.5 4 2.5 4H6z" />
+    <path d="M6 4h11l-2.5 4 2.5 4H6" />
+    <path d="M6 3v18" />
+  </Svg>
+);
+
+/** Evaluation: a regression line through data points over a confidence band. */
+export const IconChart = (p: P) => (
+  <Svg name="chart" {...p}>
+    <path className="d" d="M4 9.5 20 5v6L4 15.5z" />
+    <path d="M4 4v16h16" />
+    <path d="m4 12.5 16-4.5" />
+    <circle cx="8" cy="11" r="1" />
+    <circle cx="13" cy="10.5" r="1" />
+    <circle cx="17" cy="8.5" r="1" />
+  </Svg>
+);
+
+/** Report: a page with lines and a seal. */
+export const IconReport = (p: P) => (
+  <Svg name="report" {...p}>
+    <path className="d" d="M6 3.5h8.5l3.5 3.5v13.5H6z" />
+    <path d="M6 3.5h8.5l3.5 3.5v13.5H6z" />
+    <path d="M14.5 3.5V7H18" />
+    <path d="M8.5 10h7M8.5 13h7M8.5 16h3.5" />
+    <circle cx="15.5" cy="17" r="1.6" />
   </Svg>
 );

@@ -27,7 +27,9 @@ import type { Signature, SpecTest, SpecVersionDetails } from '../api/types';
 import { useSession } from '../auth/SessionProvider';
 import { goToReauth } from '../auth/navigation';
 import { formatInstant, label } from '../components/format';
-import { IconArchive, IconEdit, IconPlus, IconReject, IconSend, IconSignature, IconSpec } from '../components/icons';
+import { IconArchive, IconEdit, IconPlus, IconReject, IconReport, IconSend, IconSignature, IconSpec } from '../components/icons';
+import { reportKeys, reportsApi } from '../api/reports';
+import { downloadReport } from '../reporting/download';
 import { notifyError, notifySuccess } from '../components/notify';
 import { ReasonModal } from '../components/ReasonModal';
 import { StatusBadge } from '../components/StatusBadge';
@@ -35,6 +37,7 @@ import { RecordHistory } from '../audit/RecordHistory';
 import { toFormErrors } from '../components/formErrors';
 import { rememberPendingSignature, takePendingSignature } from '../signing/pendingSignature';
 import { compareVersions } from '../spec/limits';
+import { SpecImpactCard } from '../spec/SpecImpactCard';
 import { SpecTestEditor } from '../spec/SpecTestEditor';
 
 type ReasonAction = 'reject' | 'retire' | 'discard';
@@ -122,6 +125,10 @@ export function SpecificationDetailPage() {
           alertLower: r.alertLower,
           alertUpper: r.alertUpper,
           trendable: r.trendable,
+          varianceLowerPct: r.varianceLowerPct,
+          varianceUpperPct: r.varianceUpperPct,
+          replicateLower: r.replicateLower,
+          replicateUpper: r.replicateUpper,
         })),
       ),
     onSuccess: (d) => applied(d, `Draft v${d.versionNo} saved`),
@@ -144,6 +151,18 @@ export function SpecificationDetailPage() {
       }
       notifyError(error);
     },
+  });
+  const report = useMutation({
+    mutationFn: async (versionId: string) => {
+      const r = await reportsApi.generate('SPECIFICATION', { specVersionId: versionId });
+      await downloadReport(r);
+      return r;
+    },
+    onSuccess: (r) => {
+      void queryClient.invalidateQueries({ queryKey: reportKeys.all });
+      notifySuccess(`${r.documentNumber} generated and stored; it is also under Reports`);
+    },
+    onError: notifyError,
   });
   const newVersion = useMutation({
     mutationFn: () => specificationsApi.newVersion(specId),
@@ -394,6 +413,14 @@ export function SpecificationDetailPage() {
                         Retire
                       </Button>
                     )}
+                    {can('report.generate') && !editable && (
+                      <Tooltip label="Generates the specification summary as PDF, stored under a document number">
+                        <Button variant="default" leftSection={<IconReport />} loading={report.isPending}
+                                onClick={() => report.mutate(v.id)}>
+                          Report (PDF)
+                        </Button>
+                      </Tooltip>
+                    )}
                   </Group>
                 </Group>
                 {v.status === 'EFFECTIVE' && canManage && !spec.openVersionId && (
@@ -439,6 +466,8 @@ export function SpecificationDetailPage() {
                   )
                 )}
               </Card>
+
+              {(v.status === 'DRAFT' || v.status === 'IN_REVIEW') && <SpecImpactCard versionId={v.id} revision={v.version} />}
 
               <Card withBorder radius="md" className="arq-fade-in">
                 <Group gap="xs" mb="sm">

@@ -1,0 +1,4408 @@
+{
+ "about": "Parity datasets for estar.single-regression and estar.multiple-regression (URS-EVA-010): eSTAR's own examples, the ArrheniQ reference datasets and 40 seeded random cases. validation/legacy/ runs eSTAR's Java code on them (validation/expected/estar_legacy.json); tests/test_estar.py compares the transcription.",
+ "datasets": [
+  {
+   "id": "estar-example-single",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "SingleRegression.main: batch 10j21A, limits 90-110",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 99.3
+       },
+       {
+        "time": 3,
+        "value": 94.1
+       },
+       {
+        "time": 6,
+        "value": 92.9
+       },
+       {
+        "time": 9,
+        "value": 95.6
+       },
+       {
+        "time": 12,
+        "value": 94.2
+       },
+       {
+        "time": 18,
+        "value": 91.5
+       },
+       {
+        "time": 24,
+        "value": 92.0
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 90,
+    "upperLimit": 110
+   }
+  },
+  {
+   "id": "estar-example-multiple",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "MultipleRegression.main: two batches, upper limit 20 (with the zero results of the example)",
+   "input": {
+    "batches": [
+     {
+      "id": "10j21A",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.45
+       },
+       {
+        "time": 3,
+        "value": 0.53
+       },
+       {
+        "time": 6,
+        "value": 0.58
+       },
+       {
+        "time": 9,
+        "value": 0.57
+       },
+       {
+        "time": 12,
+        "value": 0.57
+       },
+       {
+        "time": 15,
+        "value": 0.56
+       },
+       {
+        "time": 18,
+        "value": 0.54
+       },
+       {
+        "time": 18,
+        "value": 0
+       }
+      ]
+     },
+     {
+      "id": "10j22A",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.56
+       },
+       {
+        "time": 3,
+        "value": 0.57
+       },
+       {
+        "time": 6,
+        "value": 0.64
+       },
+       {
+        "time": 9,
+        "value": 0.66
+       },
+       {
+        "time": 12,
+        "value": 0.7
+       },
+       {
+        "time": 15,
+        "value": 0.7
+       },
+       {
+        "time": 18,
+        "value": 0.69
+       },
+       {
+        "time": 24,
+        "value": 0
+       }
+      ]
+     }
+    ],
+    "upperLimit": 20
+   }
+  },
+  {
+   "id": "ref-assay-decreasing",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "q1e.single-regression reference dataset assay-decreasing",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.2
+       },
+       {
+        "time": 3,
+        "value": 99.8
+       },
+       {
+        "time": 6,
+        "value": 99.5
+       },
+       {
+        "time": 9,
+        "value": 98.9
+       },
+       {
+        "time": 12,
+        "value": 98.6
+       },
+       {
+        "time": 18,
+        "value": 97.9
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95.0,
+    "upperLimit": 105.0
+   }
+  },
+  {
+   "id": "ref-assay-one-sided",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "q1e.single-regression reference dataset assay-one-sided",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.2
+       },
+       {
+        "time": 3,
+        "value": 99.8
+       },
+       {
+        "time": 6,
+        "value": 99.5
+       },
+       {
+        "time": 9,
+        "value": 98.9
+       },
+       {
+        "time": 12,
+        "value": 98.6
+       },
+       {
+        "time": 18,
+        "value": 97.9
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95.0
+   }
+  },
+  {
+   "id": "ref-impurity-increasing",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "q1e.single-regression reference dataset impurity-increasing",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.1
+       },
+       {
+        "time": 3,
+        "value": 0.15
+       },
+       {
+        "time": 3,
+        "value": 0.17
+       },
+       {
+        "time": 6,
+        "value": 0.22
+       },
+       {
+        "time": 9,
+        "value": 0.3
+       },
+       {
+        "time": 12,
+        "value": 0.33
+       },
+       {
+        "time": 12,
+        "value": 0.37
+       },
+       {
+        "time": 18,
+        "value": 0.49
+       },
+       {
+        "time": 24,
+        "value": 0.58
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "ref-stable-far-crossing",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "q1e.single-regression reference dataset stable-far-crossing",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 3.8
+       },
+       {
+        "time": 6,
+        "value": 3.9
+       },
+       {
+        "time": 12,
+        "value": 3.8
+       },
+       {
+        "time": 24,
+        "value": 3.9
+       },
+       {
+        "time": 36,
+        "value": 3.8
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 3.0,
+    "upperLimit": 4.5
+   }
+  },
+  {
+   "id": "ref-no-crossing",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "q1e.single-regression reference dataset no-crossing",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 3.0
+       },
+       {
+        "time": 6,
+        "value": 3.21
+       },
+       {
+        "time": 12,
+        "value": 3.39
+       },
+       {
+        "time": 18,
+        "value": 3.61
+       },
+       {
+        "time": 24,
+        "value": 3.8
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 2.5
+   }
+  },
+  {
+   "id": "ref-fails-at-start",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "q1e.single-regression reference dataset fails-at-start",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 95.3
+       },
+       {
+        "time": 3,
+        "value": 94.1
+       },
+       {
+        "time": 6,
+        "value": 95.0
+       },
+       {
+        "time": 9,
+        "value": 93.8
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95.0
+   }
+  },
+  {
+   "id": "ref-pooled",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "q1e.poolability reference dataset pooled",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.1
+       },
+       {
+        "time": 3,
+        "value": 99.8
+       },
+       {
+        "time": 6,
+        "value": 99.3
+       },
+       {
+        "time": 9,
+        "value": 99.1
+       },
+       {
+        "time": 12,
+        "value": 98.6
+       },
+       {
+        "time": 18,
+        "value": 97.9
+       }
+      ]
+     },
+     {
+      "id": "B",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.1
+       },
+       {
+        "time": 3,
+        "value": 99.7
+       },
+       {
+        "time": 6,
+        "value": 99.4
+       },
+       {
+        "time": 9,
+        "value": 99.0
+       },
+       {
+        "time": 12,
+        "value": 98.7
+       },
+       {
+        "time": 18,
+        "value": 97.9
+       }
+      ]
+     },
+     {
+      "id": "C",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.2
+       },
+       {
+        "time": 3,
+        "value": 99.7
+       },
+       {
+        "time": 6,
+        "value": 99.5
+       },
+       {
+        "time": 9,
+        "value": 99.0
+       },
+       {
+        "time": 12,
+        "value": 98.5
+       },
+       {
+        "time": 18,
+        "value": 98.0
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95.0,
+    "upperLimit": 105.0
+   }
+  },
+  {
+   "id": "ref-common-slope",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "q1e.poolability reference dataset common-slope",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 101.2
+       },
+       {
+        "time": 3,
+        "value": 100.8
+       },
+       {
+        "time": 6,
+        "value": 100.5
+       },
+       {
+        "time": 9,
+        "value": 100.0
+       },
+       {
+        "time": 12,
+        "value": 99.7
+       },
+       {
+        "time": 18,
+        "value": 98.9
+       }
+      ]
+     },
+     {
+      "id": "B",
+      "points": [
+       {
+        "time": 0,
+        "value": 99.4
+       },
+       {
+        "time": 3,
+        "value": 99.1
+       },
+       {
+        "time": 6,
+        "value": 98.6
+       },
+       {
+        "time": 9,
+        "value": 98.3
+       },
+       {
+        "time": 12,
+        "value": 97.9
+       },
+       {
+        "time": 18,
+        "value": 97.2
+       }
+      ]
+     },
+     {
+      "id": "C",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.3
+       },
+       {
+        "time": 3,
+        "value": 99.9
+       },
+       {
+        "time": 6,
+        "value": 99.6
+       },
+       {
+        "time": 9,
+        "value": 99.2
+       },
+       {
+        "time": 12,
+        "value": 98.7
+       },
+       {
+        "time": 18,
+        "value": 98.1
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95.0,
+    "upperLimit": 105.0
+   }
+  },
+  {
+   "id": "ref-separate",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "q1e.poolability reference dataset separate",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.1
+       },
+       {
+        "time": 3,
+        "value": 99.9
+       },
+       {
+        "time": 6,
+        "value": 99.7
+       },
+       {
+        "time": 9,
+        "value": 99.6
+       },
+       {
+        "time": 12,
+        "value": 99.3
+       },
+       {
+        "time": 18,
+        "value": 99.0
+       }
+      ]
+     },
+     {
+      "id": "B",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.0
+       },
+       {
+        "time": 3,
+        "value": 99.4
+       },
+       {
+        "time": 6,
+        "value": 98.7
+       },
+       {
+        "time": 9,
+        "value": 98.1
+       },
+       {
+        "time": 12,
+        "value": 97.6
+       },
+       {
+        "time": 18,
+        "value": 96.3
+       }
+      ]
+     },
+     {
+      "id": "C",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.2
+       },
+       {
+        "time": 3,
+        "value": 99.7
+       },
+       {
+        "time": 6,
+        "value": 99.3
+       },
+       {
+        "time": 9,
+        "value": 98.9
+       },
+       {
+        "time": 12,
+        "value": 98.4
+       },
+       {
+        "time": 18,
+        "value": 97.6
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95.0,
+    "upperLimit": 105.0
+   }
+  },
+  {
+   "id": "ref-impurity-two-batches",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "q1e.poolability reference dataset impurity-two-batches",
+   "input": {
+    "batches": [
+     {
+      "id": "P-1",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.1
+       },
+       {
+        "time": 3,
+        "value": 0.14
+       },
+       {
+        "time": 6,
+        "value": 0.19
+       },
+       {
+        "time": 9,
+        "value": 0.25
+       },
+       {
+        "time": 12,
+        "value": 0.29
+       }
+      ]
+     },
+     {
+      "id": "P-2",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.12
+       },
+       {
+        "time": 3,
+        "value": 0.18
+       },
+       {
+        "time": 6,
+        "value": 0.21
+       },
+       {
+        "time": 9,
+        "value": 0.28
+       },
+       {
+        "time": 12,
+        "value": 0.33
+       },
+       {
+        "time": 18,
+        "value": 0.45
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-00",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "seeded random assay, 4 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 99.6326
+       },
+       {
+        "time": 3,
+        "value": 99.0785
+       },
+       {
+        "time": 6,
+        "value": 98.0635
+       },
+       {
+        "time": 9,
+        "value": 97.6614
+       },
+       {
+        "time": 12,
+        "value": 96.4063
+       },
+       {
+        "time": 18,
+        "value": 96.2562
+       },
+       {
+        "time": 24,
+        "value": 94.6163
+       },
+       {
+        "time": 0,
+        "value": 98.6405
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-01",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "seeded random assay, 1 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 98.4
+       },
+       {
+        "time": 3,
+        "value": 97.6
+       },
+       {
+        "time": 6,
+        "value": 97.2
+       },
+       {
+        "time": 9,
+        "value": 96.7
+       },
+       {
+        "time": 12,
+        "value": 95.8
+       },
+       {
+        "time": 18,
+        "value": 95.4
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-02",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "seeded random assay, 1 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 99.9
+       },
+       {
+        "time": 3,
+        "value": 99.1
+       },
+       {
+        "time": 6,
+        "value": 98.6
+       },
+       {
+        "time": 9,
+        "value": 98.1
+       },
+       {
+        "time": 12,
+        "value": 97.5
+       },
+       {
+        "time": 18,
+        "value": 96.5
+       },
+       {
+        "time": 24,
+        "value": 95.4
+       },
+       {
+        "time": 36,
+        "value": 93.1
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-03",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "seeded random impurity, 3 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.282
+       },
+       {
+        "time": 3,
+        "value": 0.307
+       },
+       {
+        "time": 6,
+        "value": 0.3
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-04",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "seeded random impurity, 4 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.1819
+       },
+       {
+        "time": 3,
+        "value": 0.121
+       },
+       {
+        "time": 6,
+        "value": 0.2359
+       },
+       {
+        "time": 9,
+        "value": 0.2188
+       },
+       {
+        "time": 12,
+        "value": 0.2883
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-05",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "seeded random assay, 3 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 98.482
+       },
+       {
+        "time": 3,
+        "value": 98.742
+       },
+       {
+        "time": 6,
+        "value": 98.736
+       },
+       {
+        "time": 9,
+        "value": 99.152
+       },
+       {
+        "time": 12,
+        "value": 98.513
+       },
+       {
+        "time": 18,
+        "value": 99.119
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-06",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "seeded random impurity, 2 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.21
+       },
+       {
+        "time": 3,
+        "value": 0.23
+       },
+       {
+        "time": 6,
+        "value": 0.27
+       },
+       {
+        "time": 9,
+        "value": 0.3
+       },
+       {
+        "time": 12,
+        "value": 0.37
+       },
+       {
+        "time": 18,
+        "value": 0.45
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-07",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "seeded random assay, 2 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 101.0
+       },
+       {
+        "time": 3,
+        "value": 99.61
+       },
+       {
+        "time": 6,
+        "value": 99.72
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-08",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "seeded random impurity, 3 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.25
+       },
+       {
+        "time": 3,
+        "value": 0.329
+       },
+       {
+        "time": 6,
+        "value": 0.415
+       },
+       {
+        "time": 9,
+        "value": 0.448
+       },
+       {
+        "time": 12,
+        "value": 0.544
+       },
+       {
+        "time": 18,
+        "value": 0.707
+       },
+       {
+        "time": 24,
+        "value": 0.809
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-09",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "seeded random assay, 2 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 98.41
+       },
+       {
+        "time": 3,
+        "value": 98.35
+       },
+       {
+        "time": 6,
+        "value": 96.77
+       },
+       {
+        "time": 9,
+        "value": 96.54
+       },
+       {
+        "time": 12,
+        "value": 95.38
+       },
+       {
+        "time": 18,
+        "value": 93.86
+       },
+       {
+        "time": 24,
+        "value": 92.63
+       },
+       {
+        "time": 36,
+        "value": 89.2
+       },
+       {
+        "time": 48,
+        "value": 86.18
+       },
+       {
+        "time": 60,
+        "value": 83.09
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95
+   }
+  },
+  {
+   "id": "random-10",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "seeded random assay, 4 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.3974
+       },
+       {
+        "time": 3,
+        "value": 99.789
+       },
+       {
+        "time": 6,
+        "value": 99.9789
+       },
+       {
+        "time": 9,
+        "value": 98.375
+       },
+       {
+        "time": 12,
+        "value": 98.0486
+       },
+       {
+        "time": 18,
+        "value": 95.769
+       },
+       {
+        "time": 24,
+        "value": 93.8788
+       },
+       {
+        "time": 36,
+        "value": 90.5687
+       },
+       {
+        "time": 48,
+        "value": 87.0513
+       },
+       {
+        "time": 60,
+        "value": 82.9106
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-11",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "seeded random assay, 2 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 98.32
+       },
+       {
+        "time": 3,
+        "value": 97.34
+       },
+       {
+        "time": 6,
+        "value": 96.9
+       },
+       {
+        "time": 9,
+        "value": 95.99
+       },
+       {
+        "time": 12,
+        "value": 94.85
+       },
+       {
+        "time": 18,
+        "value": 93.46
+       },
+       {
+        "time": 24,
+        "value": 91.77
+       },
+       {
+        "time": 36,
+        "value": 88.67
+       },
+       {
+        "time": 48,
+        "value": 84.82
+       },
+       {
+        "time": 36,
+        "value": 88.8
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-12",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "seeded random assay, 1 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 98.3
+       },
+       {
+        "time": 3,
+        "value": 97.9
+       },
+       {
+        "time": 6,
+        "value": 97.2
+       },
+       {
+        "time": 9,
+        "value": 97.1
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-13",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "seeded random impurity, 1 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.1
+       },
+       {
+        "time": 3,
+        "value": 0.2
+       },
+       {
+        "time": 6,
+        "value": 0.3
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-14",
+   "algorithm": "estar.single-regression@1.0.0",
+   "about": "seeded random impurity, 2 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "A",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.04
+       },
+       {
+        "time": 3,
+        "value": 0.1
+       },
+       {
+        "time": 6,
+        "value": 0.14
+       },
+       {
+        "time": 9,
+        "value": 0.16
+       },
+       {
+        "time": 12,
+        "value": 0.23
+       },
+       {
+        "time": 18,
+        "value": 0.33
+       },
+       {
+        "time": 24,
+        "value": 0.4
+       },
+       {
+        "time": 36,
+        "value": 0.56
+       },
+       {
+        "time": 48,
+        "value": 0.74
+       },
+       {
+        "time": 60,
+        "value": 0.91
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-15",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 5 batches, 4 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.7861
+       },
+       {
+        "time": 3,
+        "value": 99.6249
+       },
+       {
+        "time": 6,
+        "value": 98.4397
+       },
+       {
+        "time": 9,
+        "value": 100.7098
+       },
+       {
+        "time": 12,
+        "value": 99.4229
+       },
+       {
+        "time": 18,
+        "value": 99.3021
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.2856
+       },
+       {
+        "time": 3,
+        "value": 99.4118
+       },
+       {
+        "time": 6,
+        "value": 99.0764
+       },
+       {
+        "time": 9,
+        "value": 98.3772
+       },
+       {
+        "time": 12,
+        "value": 97.0774
+       },
+       {
+        "time": 18,
+        "value": 96.1813
+       },
+       {
+        "time": 24,
+        "value": 94.1867
+       },
+       {
+        "time": 36,
+        "value": 91.9384
+       },
+       {
+        "time": 9,
+        "value": 97.8862
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 101.9552
+       },
+       {
+        "time": 3,
+        "value": 101.3897
+       },
+       {
+        "time": 6,
+        "value": 101.0853
+       },
+       {
+        "time": 9,
+        "value": 101.1053
+       },
+       {
+        "time": 12,
+        "value": 100.4254
+       },
+       {
+        "time": 18,
+        "value": 100.2835
+       },
+       {
+        "time": 24,
+        "value": 99.8012
+       },
+       {
+        "time": 36,
+        "value": 98.2311
+       },
+       {
+        "time": 48,
+        "value": 96.7094
+       },
+       {
+        "time": 60,
+        "value": 96.0684
+       }
+      ]
+     },
+     {
+      "id": "B4",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.1191
+       },
+       {
+        "time": 3,
+        "value": 99.7417
+       },
+       {
+        "time": 6,
+        "value": 98.7852
+       },
+       {
+        "time": 9,
+        "value": 99.0141
+       }
+      ]
+     },
+     {
+      "id": "B5",
+      "points": [
+       {
+        "time": 0,
+        "value": 101.0231
+       },
+       {
+        "time": 3,
+        "value": 100.8385
+       },
+       {
+        "time": 6,
+        "value": 99.5008
+       },
+       {
+        "time": 9,
+        "value": 98.7833
+       },
+       {
+        "time": 12,
+        "value": 98.5173
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95
+   }
+  },
+  {
+   "id": "random-16",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 2 batches, 2 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.01
+       },
+       {
+        "time": 3,
+        "value": 99.38
+       },
+       {
+        "time": 6,
+        "value": 98.57
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.42
+       },
+       {
+        "time": 3,
+        "value": 97.86
+       },
+       {
+        "time": 6,
+        "value": 97.0
+       },
+       {
+        "time": 9,
+        "value": 95.7
+       },
+       {
+        "time": 12,
+        "value": 94.61
+       },
+       {
+        "time": 18,
+        "value": 92.31
+       },
+       {
+        "time": 24,
+        "value": 92.46
+       },
+       {
+        "time": 36,
+        "value": 88.18
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95
+   }
+  },
+  {
+   "id": "random-17",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random impurity, 4 batches, 2 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.29
+       },
+       {
+        "time": 3,
+        "value": 0.29
+       },
+       {
+        "time": 6,
+        "value": 0.33
+       },
+       {
+        "time": 9,
+        "value": 0.35
+       },
+       {
+        "time": 12,
+        "value": 0.36
+       },
+       {
+        "time": 18,
+        "value": 0.4
+       },
+       {
+        "time": 24,
+        "value": 0.46
+       },
+       {
+        "time": 36,
+        "value": 0.55
+       },
+       {
+        "time": 48,
+        "value": 0.63
+       },
+       {
+        "time": 60,
+        "value": 0.78
+       },
+       {
+        "time": 6,
+        "value": 0.33
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.14
+       },
+       {
+        "time": 3,
+        "value": 0.17
+       },
+       {
+        "time": 6,
+        "value": 0.24
+       },
+       {
+        "time": 9,
+        "value": 0.23
+       },
+       {
+        "time": 12,
+        "value": 0.33
+       },
+       {
+        "time": 18,
+        "value": 0.46
+       },
+       {
+        "time": 24,
+        "value": 0.56
+       },
+       {
+        "time": 36,
+        "value": 0.8
+       },
+       {
+        "time": 48,
+        "value": 1.01
+       },
+       {
+        "time": 60,
+        "value": 1.27
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.25
+       },
+       {
+        "time": 3,
+        "value": 0.36
+       },
+       {
+        "time": 6,
+        "value": 0.41
+       },
+       {
+        "time": 9,
+        "value": 0.49
+       },
+       {
+        "time": 12,
+        "value": 0.56
+       }
+      ]
+     },
+     {
+      "id": "B4",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.1
+       },
+       {
+        "time": 3,
+        "value": 0.22
+       },
+       {
+        "time": 6,
+        "value": 0.32
+       },
+       {
+        "time": 9,
+        "value": 0.33
+       },
+       {
+        "time": 12,
+        "value": 0.43
+       },
+       {
+        "time": 18,
+        "value": 0.58
+       },
+       {
+        "time": 3,
+        "value": 0.22
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-18",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random impurity, 5 batches, 2 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.2
+       },
+       {
+        "time": 3,
+        "value": 0.38
+       },
+       {
+        "time": 6,
+        "value": 0.42
+       },
+       {
+        "time": 9,
+        "value": 0.47
+       },
+       {
+        "time": 12,
+        "value": 0.52
+       },
+       {
+        "time": 18,
+        "value": 0.7
+       },
+       {
+        "time": 24,
+        "value": 1.01
+       },
+       {
+        "time": 36,
+        "value": 1.27
+       },
+       {
+        "time": 48,
+        "value": 1.61
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.25
+       },
+       {
+        "time": 3,
+        "value": 0.27
+       },
+       {
+        "time": 6,
+        "value": 0.31
+       },
+       {
+        "time": 9,
+        "value": 0.37
+       },
+       {
+        "time": 12,
+        "value": 0.38
+       },
+       {
+        "time": 18,
+        "value": 0.45
+       },
+       {
+        "time": 24,
+        "value": 0.52
+       },
+       {
+        "time": 36,
+        "value": 0.64
+       },
+       {
+        "time": 48,
+        "value": 0.77
+       },
+       {
+        "time": 48,
+        "value": 0.81
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.07
+       },
+       {
+        "time": 3,
+        "value": 0.24
+       },
+       {
+        "time": 6,
+        "value": 0.23
+       }
+      ]
+     },
+     {
+      "id": "B4",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.24
+       },
+       {
+        "time": 3,
+        "value": 0.29
+       },
+       {
+        "time": 6,
+        "value": 0.37
+       },
+       {
+        "time": 9,
+        "value": 0.39
+       }
+      ]
+     },
+     {
+      "id": "B5",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.19
+       },
+       {
+        "time": 3,
+        "value": 0.18
+       },
+       {
+        "time": 6,
+        "value": 0.27
+       },
+       {
+        "time": 9,
+        "value": 0.35
+       },
+       {
+        "time": 12,
+        "value": 0.4
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-19",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 3 batches, 1 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 98.5
+       },
+       {
+        "time": 3,
+        "value": 98.4
+       },
+       {
+        "time": 6,
+        "value": 97.5
+       },
+       {
+        "time": 9,
+        "value": 96.6
+       },
+       {
+        "time": 12,
+        "value": 95.6
+       },
+       {
+        "time": 18,
+        "value": 94.2
+       },
+       {
+        "time": 24,
+        "value": 92.3
+       },
+       {
+        "time": 36,
+        "value": 89.0
+       },
+       {
+        "time": 48,
+        "value": 85.8
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 98.7
+       },
+       {
+        "time": 3,
+        "value": 98.8
+       },
+       {
+        "time": 6,
+        "value": 99.9
+       },
+       {
+        "time": 9,
+        "value": 98.4
+       },
+       {
+        "time": 12,
+        "value": 96.8
+       },
+       {
+        "time": 18,
+        "value": 97.3
+       },
+       {
+        "time": 24,
+        "value": 96.2
+       },
+       {
+        "time": 36,
+        "value": 94.8
+       },
+       {
+        "time": 48,
+        "value": 93.7
+       },
+       {
+        "time": 60,
+        "value": 91.5
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 99.3
+       },
+       {
+        "time": 3,
+        "value": 98.1
+       },
+       {
+        "time": 6,
+        "value": 97.2
+       },
+       {
+        "time": 9,
+        "value": 97.0
+       },
+       {
+        "time": 12,
+        "value": 96.4
+       },
+       {
+        "time": 18,
+        "value": 95.0
+       },
+       {
+        "time": 24,
+        "value": 93.2
+       },
+       {
+        "time": 36,
+        "value": 90.9
+       },
+       {
+        "time": 48,
+        "value": 88.3
+       },
+       {
+        "time": 60,
+        "value": 85.2
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-20",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 5 batches, 3 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 98.86
+       },
+       {
+        "time": 3,
+        "value": 98.097
+       },
+       {
+        "time": 6,
+        "value": 97.288
+       },
+       {
+        "time": 9,
+        "value": 96.212
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 102.264
+       },
+       {
+        "time": 3,
+        "value": 100.408
+       },
+       {
+        "time": 6,
+        "value": 100.09
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 99.742
+       },
+       {
+        "time": 3,
+        "value": 99.748
+       },
+       {
+        "time": 6,
+        "value": 98.985
+       },
+       {
+        "time": 9,
+        "value": 98.559
+       },
+       {
+        "time": 12,
+        "value": 97.711
+       },
+       {
+        "time": 18,
+        "value": 97.445
+       },
+       {
+        "time": 24,
+        "value": 96.643
+       },
+       {
+        "time": 6,
+        "value": 98.519
+       }
+      ]
+     },
+     {
+      "id": "B4",
+      "points": [
+       {
+        "time": 0,
+        "value": 98.538
+       },
+       {
+        "time": 3,
+        "value": 97.021
+       },
+       {
+        "time": 6,
+        "value": 97.115
+       },
+       {
+        "time": 9,
+        "value": 97.496
+       },
+       {
+        "time": 12,
+        "value": 96.115
+       },
+       {
+        "time": 18,
+        "value": 95.648
+       },
+       {
+        "time": 24,
+        "value": 95.679
+       },
+       {
+        "time": 36,
+        "value": 93.762
+       }
+      ]
+     },
+     {
+      "id": "B5",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.07
+       },
+       {
+        "time": 3,
+        "value": 99.335
+       },
+       {
+        "time": 6,
+        "value": 97.267
+       },
+       {
+        "time": 9,
+        "value": 97.52
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95
+   }
+  },
+  {
+   "id": "random-21",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 3 batches, 3 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 102.39
+       },
+       {
+        "time": 3,
+        "value": 101.108
+       },
+       {
+        "time": 6,
+        "value": 99.072
+       },
+       {
+        "time": 9,
+        "value": 99.591
+       },
+       {
+        "time": 12,
+        "value": 98.912
+       },
+       {
+        "time": 18,
+        "value": 98.124
+       },
+       {
+        "time": 24,
+        "value": 96.027
+       },
+       {
+        "time": 36,
+        "value": 95.039
+       },
+       {
+        "time": 48,
+        "value": 90.742
+       },
+       {
+        "time": 60,
+        "value": 88.984
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 99.872
+       },
+       {
+        "time": 3,
+        "value": 99.042
+       },
+       {
+        "time": 6,
+        "value": 98.865
+       },
+       {
+        "time": 9,
+        "value": 98.641
+       },
+       {
+        "time": 12,
+        "value": 98.73
+       },
+       {
+        "time": 18,
+        "value": 98.634
+       },
+       {
+        "time": 12,
+        "value": 98.345
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 98.68
+       },
+       {
+        "time": 3,
+        "value": 98.591
+       },
+       {
+        "time": 6,
+        "value": 98.461
+       },
+       {
+        "time": 9,
+        "value": 98.747
+       },
+       {
+        "time": 12,
+        "value": 96.984
+       },
+       {
+        "time": 18,
+        "value": 96.652
+       },
+       {
+        "time": 24,
+        "value": 96.229
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-22",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 3 batches, 2 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 99.11
+       },
+       {
+        "time": 3,
+        "value": 99.31
+       },
+       {
+        "time": 6,
+        "value": 98.62
+       },
+       {
+        "time": 0,
+        "value": 99.75
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.68
+       },
+       {
+        "time": 3,
+        "value": 100.8
+       },
+       {
+        "time": 6,
+        "value": 100.87
+       },
+       {
+        "time": 9,
+        "value": 100.77
+       },
+       {
+        "time": 12,
+        "value": 100.01
+       },
+       {
+        "time": 18,
+        "value": 98.78
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 99.63
+       },
+       {
+        "time": 3,
+        "value": 99.7
+       },
+       {
+        "time": 6,
+        "value": 99.24
+       },
+       {
+        "time": 9,
+        "value": 99.39
+       },
+       {
+        "time": 12,
+        "value": 99.05
+       },
+       {
+        "time": 18,
+        "value": 99.0
+       },
+       {
+        "time": 24,
+        "value": 99.01
+       },
+       {
+        "time": 36,
+        "value": 98.81
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95
+   }
+  },
+  {
+   "id": "random-23",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 3 batches, 3 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 98.175
+       },
+       {
+        "time": 3,
+        "value": 97.849
+       },
+       {
+        "time": 6,
+        "value": 97.082
+       },
+       {
+        "time": 9,
+        "value": 96.543
+       },
+       {
+        "time": 12,
+        "value": 95.929
+       },
+       {
+        "time": 18,
+        "value": 94.875
+       },
+       {
+        "time": 24,
+        "value": 93.397
+       },
+       {
+        "time": 36,
+        "value": 90.949
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.954
+       },
+       {
+        "time": 3,
+        "value": 100.338
+       },
+       {
+        "time": 6,
+        "value": 99.306
+       },
+       {
+        "time": 9,
+        "value": 98.286
+       },
+       {
+        "time": 12,
+        "value": 97.857
+       },
+       {
+        "time": 18,
+        "value": 96.305
+       },
+       {
+        "time": 24,
+        "value": 94.884
+       },
+       {
+        "time": 36,
+        "value": 91.342
+       },
+       {
+        "time": 48,
+        "value": 88.433
+       },
+       {
+        "time": 60,
+        "value": 84.728
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 101.197
+       },
+       {
+        "time": 3,
+        "value": 100.911
+       },
+       {
+        "time": 6,
+        "value": 100.601
+       },
+       {
+        "time": 9,
+        "value": 100.143
+       },
+       {
+        "time": 12,
+        "value": 100.198
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-24",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 3 batches, 4 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 101.9961
+       },
+       {
+        "time": 3,
+        "value": 100.505
+       },
+       {
+        "time": 6,
+        "value": 100.6282
+       },
+       {
+        "time": 9,
+        "value": 99.5039
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 98.1498
+       },
+       {
+        "time": 3,
+        "value": 97.4716
+       },
+       {
+        "time": 6,
+        "value": 97.3477
+       },
+       {
+        "time": 9,
+        "value": 96.4128
+       },
+       {
+        "time": 12,
+        "value": 96.6365
+       },
+       {
+        "time": 18,
+        "value": 94.1745
+       },
+       {
+        "time": 24,
+        "value": 92.8308
+       },
+       {
+        "time": 36,
+        "value": 90.5563
+       },
+       {
+        "time": 48,
+        "value": 87.3663
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.9033
+       },
+       {
+        "time": 3,
+        "value": 99.8632
+       },
+       {
+        "time": 6,
+        "value": 99.2751
+       },
+       {
+        "time": 9,
+        "value": 99.1027
+       },
+       {
+        "time": 12,
+        "value": 98.8048
+       },
+       {
+        "time": 18,
+        "value": 96.9705
+       },
+       {
+        "time": 24,
+        "value": 95.8484
+       },
+       {
+        "time": 36,
+        "value": 93.8702
+       },
+       {
+        "time": 48,
+        "value": 91.3943
+       },
+       {
+        "time": 36,
+        "value": 93.7744
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-25",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 4 batches, 2 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 101.46
+       },
+       {
+        "time": 3,
+        "value": 101.68
+       },
+       {
+        "time": 6,
+        "value": 100.4
+       },
+       {
+        "time": 9,
+        "value": 101.36
+       },
+       {
+        "time": 12,
+        "value": 100.93
+       },
+       {
+        "time": 18,
+        "value": 100.12
+       },
+       {
+        "time": 24,
+        "value": 99.28
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.98
+       },
+       {
+        "time": 3,
+        "value": 102.21
+       },
+       {
+        "time": 6,
+        "value": 101.26
+       },
+       {
+        "time": 9,
+        "value": 100.21
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.94
+       },
+       {
+        "time": 3,
+        "value": 101.17
+       },
+       {
+        "time": 6,
+        "value": 99.95
+       },
+       {
+        "time": 9,
+        "value": 100.37
+       },
+       {
+        "time": 12,
+        "value": 99.15
+       },
+       {
+        "time": 18,
+        "value": 99.96
+       },
+       {
+        "time": 24,
+        "value": 98.07
+       }
+      ]
+     },
+     {
+      "id": "B4",
+      "points": [
+       {
+        "time": 0,
+        "value": 98.23
+       },
+       {
+        "time": 3,
+        "value": 97.28
+       },
+       {
+        "time": 6,
+        "value": 96.43
+       },
+       {
+        "time": 9,
+        "value": 95.57
+       },
+       {
+        "time": 12,
+        "value": 94.78
+       },
+       {
+        "time": 18,
+        "value": 93.11
+       },
+       {
+        "time": 24,
+        "value": 91.46
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-26",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 3 batches, 4 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.1107
+       },
+       {
+        "time": 3,
+        "value": 99.9077
+       },
+       {
+        "time": 6,
+        "value": 99.5441
+       },
+       {
+        "time": 9,
+        "value": 98.3758
+       },
+       {
+        "time": 12,
+        "value": 98.2918
+       },
+       {
+        "time": 18,
+        "value": 97.4009
+       },
+       {
+        "time": 24,
+        "value": 96.7933
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 99.3244
+       },
+       {
+        "time": 3,
+        "value": 100.4539
+       },
+       {
+        "time": 6,
+        "value": 99.5502
+       },
+       {
+        "time": 9,
+        "value": 98.5513
+       },
+       {
+        "time": 12,
+        "value": 98.9412
+       },
+       {
+        "time": 18,
+        "value": 98.3319
+       },
+       {
+        "time": 24,
+        "value": 97.9877
+       },
+       {
+        "time": 36,
+        "value": 97.1561
+       },
+       {
+        "time": 48,
+        "value": 95.424
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.1343
+       },
+       {
+        "time": 3,
+        "value": 99.2283
+       },
+       {
+        "time": 6,
+        "value": 99.8379
+       },
+       {
+        "time": 9,
+        "value": 98.0412
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95
+   }
+  },
+  {
+   "id": "random-27",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 2 batches, 2 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 101.62
+       },
+       {
+        "time": 3,
+        "value": 101.32
+       },
+       {
+        "time": 6,
+        "value": 99.11
+       },
+       {
+        "time": 9,
+        "value": 99.58
+       },
+       {
+        "time": 12,
+        "value": 100.95
+       },
+       {
+        "time": 18,
+        "value": 98.22
+       },
+       {
+        "time": 24,
+        "value": 99.3
+       },
+       {
+        "time": 36,
+        "value": 95.58
+       },
+       {
+        "time": 24,
+        "value": 97.77
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.92
+       },
+       {
+        "time": 3,
+        "value": 100.85
+       },
+       {
+        "time": 6,
+        "value": 101.24
+       },
+       {
+        "time": 6,
+        "value": 101.76
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-28",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random impurity, 5 batches, 4 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.1867
+       },
+       {
+        "time": 3,
+        "value": 0.2738
+       },
+       {
+        "time": 6,
+        "value": 0.3113
+       },
+       {
+        "time": 9,
+        "value": 0.3224
+       },
+       {
+        "time": 12,
+        "value": 0.4367
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": -0.0011
+       },
+       {
+        "time": 3,
+        "value": 0.1534
+       },
+       {
+        "time": 6,
+        "value": 0.2289
+       },
+       {
+        "time": 9,
+        "value": 0.1901
+       },
+       {
+        "time": 12,
+        "value": 0.363
+       },
+       {
+        "time": 18,
+        "value": 0.5551
+       },
+       {
+        "time": 24,
+        "value": 0.6283
+       },
+       {
+        "time": 36,
+        "value": 1.0402
+       },
+       {
+        "time": 48,
+        "value": 1.2873
+       },
+       {
+        "time": 60,
+        "value": 1.6194
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.1453
+       },
+       {
+        "time": 3,
+        "value": 0.1806
+       },
+       {
+        "time": 6,
+        "value": 0.2148
+       },
+       {
+        "time": 9,
+        "value": 0.3015
+       },
+       {
+        "time": 12,
+        "value": 0.3673
+       },
+       {
+        "time": 18,
+        "value": 0.4428
+       },
+       {
+        "time": 24,
+        "value": 0.565
+       }
+      ]
+     },
+     {
+      "id": "B4",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.3331
+       },
+       {
+        "time": 3,
+        "value": 0.3137
+       },
+       {
+        "time": 6,
+        "value": 0.3277
+       },
+       {
+        "time": 9,
+        "value": 0.381
+       },
+       {
+        "time": 12,
+        "value": 0.4275
+       },
+       {
+        "time": 18,
+        "value": 0.5192
+       },
+       {
+        "time": 24,
+        "value": 0.5278
+       }
+      ]
+     },
+     {
+      "id": "B5",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.2519
+       },
+       {
+        "time": 3,
+        "value": 0.2199
+       },
+       {
+        "time": 6,
+        "value": 0.2229
+       },
+       {
+        "time": 9,
+        "value": 0.4614
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-29",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random impurity, 4 batches, 3 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.37
+       },
+       {
+        "time": 3,
+        "value": 0.316
+       },
+       {
+        "time": 6,
+        "value": 0.365
+       },
+       {
+        "time": 9,
+        "value": 0.285
+       },
+       {
+        "time": 12,
+        "value": 0.359
+       },
+       {
+        "time": 18,
+        "value": 0.354
+       },
+       {
+        "time": 24,
+        "value": 0.349
+       },
+       {
+        "time": 36,
+        "value": 0.451
+       },
+       {
+        "time": 48,
+        "value": 0.581
+       },
+       {
+        "time": 60,
+        "value": 0.593
+       },
+       {
+        "time": 48,
+        "value": 0.611
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.033
+       },
+       {
+        "time": 3,
+        "value": 0.078
+       },
+       {
+        "time": 6,
+        "value": 0.056
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.101
+       },
+       {
+        "time": 3,
+        "value": 0.227
+       },
+       {
+        "time": 6,
+        "value": 0.257
+       },
+       {
+        "time": 9,
+        "value": 0.444
+       },
+       {
+        "time": 12,
+        "value": 0.539
+       },
+       {
+        "time": 18,
+        "value": 0.617
+       },
+       {
+        "time": 24,
+        "value": 0.855
+       },
+       {
+        "time": 36,
+        "value": 1.269
+       },
+       {
+        "time": 48,
+        "value": 1.591
+       },
+       {
+        "time": 60,
+        "value": 1.938
+       },
+       {
+        "time": 48,
+        "value": 1.554
+       }
+      ]
+     },
+     {
+      "id": "B4",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.169
+       },
+       {
+        "time": 3,
+        "value": 0.282
+       },
+       {
+        "time": 6,
+        "value": 0.209
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-30",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random impurity, 4 batches, 2 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.11
+       },
+       {
+        "time": 3,
+        "value": 0.2
+       },
+       {
+        "time": 6,
+        "value": 0.26
+       },
+       {
+        "time": 9,
+        "value": 0.31
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.2
+       },
+       {
+        "time": 3,
+        "value": 0.26
+       },
+       {
+        "time": 6,
+        "value": 0.28
+       },
+       {
+        "time": 9,
+        "value": 0.27
+       },
+       {
+        "time": 9,
+        "value": 0.25
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.14
+       },
+       {
+        "time": 3,
+        "value": 0.14
+       },
+       {
+        "time": 6,
+        "value": 0.16
+       },
+       {
+        "time": 9,
+        "value": 0.15
+       },
+       {
+        "time": 12,
+        "value": 0.18
+       },
+       {
+        "time": 18,
+        "value": 0.24
+       },
+       {
+        "time": 24,
+        "value": 0.29
+       },
+       {
+        "time": 36,
+        "value": 0.36
+       },
+       {
+        "time": 48,
+        "value": 0.4
+       },
+       {
+        "time": 60,
+        "value": 0.44
+       },
+       {
+        "time": 3,
+        "value": 0.19
+       }
+      ]
+     },
+     {
+      "id": "B4",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.22
+       },
+       {
+        "time": 3,
+        "value": 0.28
+       },
+       {
+        "time": 6,
+        "value": 0.26
+       },
+       {
+        "time": 9,
+        "value": 0.37
+       },
+       {
+        "time": 12,
+        "value": 0.45
+       },
+       {
+        "time": 18,
+        "value": 0.54
+       },
+       {
+        "time": 24,
+        "value": 0.55
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-31",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 3 batches, 4 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.1547
+       },
+       {
+        "time": 3,
+        "value": 99.7064
+       },
+       {
+        "time": 6,
+        "value": 99.6445
+       },
+       {
+        "time": 9,
+        "value": 98.7397
+       },
+       {
+        "time": 12,
+        "value": 97.7377
+       },
+       {
+        "time": 18,
+        "value": 97.6132
+       },
+       {
+        "time": 24,
+        "value": 96.6204
+       },
+       {
+        "time": 36,
+        "value": 94.3484
+       },
+       {
+        "time": 48,
+        "value": 92.0718
+       },
+       {
+        "time": 60,
+        "value": 89.3801
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 102.4952
+       },
+       {
+        "time": 3,
+        "value": 102.098
+       },
+       {
+        "time": 6,
+        "value": 101.798
+       },
+       {
+        "time": 9,
+        "value": 100.5925
+       },
+       {
+        "time": 0,
+        "value": 101.2543
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.5564
+       },
+       {
+        "time": 3,
+        "value": 100.1103
+       },
+       {
+        "time": 6,
+        "value": 98.8218
+       },
+       {
+        "time": 9,
+        "value": 98.1424
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-32",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 3 batches, 4 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 101.057
+       },
+       {
+        "time": 3,
+        "value": 99.6165
+       },
+       {
+        "time": 6,
+        "value": 98.8232
+       },
+       {
+        "time": 9,
+        "value": 97.9697
+       },
+       {
+        "time": 12,
+        "value": 97.8331
+       },
+       {
+        "time": 18,
+        "value": 95.9296
+       },
+       {
+        "time": 24,
+        "value": 94.4372
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.6813
+       },
+       {
+        "time": 3,
+        "value": 99.8602
+       },
+       {
+        "time": 6,
+        "value": 99.1086
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.3386
+       },
+       {
+        "time": 3,
+        "value": 99.9335
+       },
+       {
+        "time": 6,
+        "value": 99.1934
+       },
+       {
+        "time": 0,
+        "value": 100.4225
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-33",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 5 batches, 1 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.6
+       },
+       {
+        "time": 3,
+        "value": 100.7
+       },
+       {
+        "time": 6,
+        "value": 99.7
+       },
+       {
+        "time": 9,
+        "value": 99.2
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 101.4
+       },
+       {
+        "time": 3,
+        "value": 101.6
+       },
+       {
+        "time": 6,
+        "value": 100.8
+       },
+       {
+        "time": 9,
+        "value": 101.3
+       },
+       {
+        "time": 12,
+        "value": 101.4
+       },
+       {
+        "time": 18,
+        "value": 101.6
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 102.5
+       },
+       {
+        "time": 3,
+        "value": 100.1
+       },
+       {
+        "time": 6,
+        "value": 100.4
+       },
+       {
+        "time": 9,
+        "value": 99.1
+       },
+       {
+        "time": 12,
+        "value": 99.7
+       },
+       {
+        "time": 6,
+        "value": 99.5
+       }
+      ]
+     },
+     {
+      "id": "B4",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.6
+       },
+       {
+        "time": 3,
+        "value": 100.2
+       },
+       {
+        "time": 6,
+        "value": 100.3
+       },
+       {
+        "time": 9,
+        "value": 99.3
+       },
+       {
+        "time": 12,
+        "value": 99.7
+       },
+       {
+        "time": 18,
+        "value": 98.6
+       },
+       {
+        "time": 24,
+        "value": 97.7
+       },
+       {
+        "time": 36,
+        "value": 96.6
+       }
+      ]
+     },
+     {
+      "id": "B5",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.4
+       },
+       {
+        "time": 3,
+        "value": 99.9
+       },
+       {
+        "time": 6,
+        "value": 99.3
+       },
+       {
+        "time": 9,
+        "value": 99.1
+       },
+       {
+        "time": 12,
+        "value": 98.7
+       },
+       {
+        "time": 18,
+        "value": 98.6
+       },
+       {
+        "time": 24,
+        "value": 97.9
+       },
+       {
+        "time": 36,
+        "value": 96.8
+       },
+       {
+        "time": 36,
+        "value": 96.6
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95
+   }
+  },
+  {
+   "id": "random-34",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random impurity, 3 batches, 1 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.3
+       },
+       {
+        "time": 3,
+        "value": 0.4
+       },
+       {
+        "time": 6,
+        "value": 0.4
+       },
+       {
+        "time": 9,
+        "value": 0.6
+       },
+       {
+        "time": 12,
+        "value": 0.7
+       },
+       {
+        "time": 18,
+        "value": 0.7
+       },
+       {
+        "time": 24,
+        "value": 1.0
+       },
+       {
+        "time": 36,
+        "value": 1.2
+       },
+       {
+        "time": 48,
+        "value": 1.6
+       },
+       {
+        "time": 0,
+        "value": 0.2
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.2
+       },
+       {
+        "time": 3,
+        "value": 0.3
+       },
+       {
+        "time": 6,
+        "value": 0.3
+       },
+       {
+        "time": 9,
+        "value": 0.4
+       },
+       {
+        "time": 12,
+        "value": 0.4
+       },
+       {
+        "time": 18,
+        "value": 0.6
+       },
+       {
+        "time": 24,
+        "value": 0.7
+       },
+       {
+        "time": 36,
+        "value": 0.9
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.2
+       },
+       {
+        "time": 3,
+        "value": 0.2
+       },
+       {
+        "time": 6,
+        "value": 0.1
+       },
+       {
+        "time": 9,
+        "value": 0.4
+       },
+       {
+        "time": 6,
+        "value": 0.3
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-35",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random impurity, 3 batches, 1 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.1
+       },
+       {
+        "time": 3,
+        "value": 0.1
+       },
+       {
+        "time": 6,
+        "value": 0.2
+       },
+       {
+        "time": 9,
+        "value": 0.2
+       },
+       {
+        "time": 12,
+        "value": 0.3
+       },
+       {
+        "time": 18,
+        "value": 0.4
+       },
+       {
+        "time": 24,
+        "value": 0.4
+       },
+       {
+        "time": 36,
+        "value": 0.6
+       },
+       {
+        "time": 0,
+        "value": 0.1
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.2
+       },
+       {
+        "time": 3,
+        "value": 0.3
+       },
+       {
+        "time": 6,
+        "value": 0.3
+       },
+       {
+        "time": 9,
+        "value": 0.4
+       },
+       {
+        "time": 12,
+        "value": 0.4
+       },
+       {
+        "time": 18,
+        "value": 0.6
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.2
+       },
+       {
+        "time": 3,
+        "value": 0.3
+       },
+       {
+        "time": 6,
+        "value": 0.3
+       },
+       {
+        "time": 9,
+        "value": 0.4
+       },
+       {
+        "time": 12,
+        "value": 0.4
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-36",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random impurity, 2 batches, 1 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.0
+       },
+       {
+        "time": 3,
+        "value": 0.2
+       },
+       {
+        "time": 6,
+        "value": 0.2
+       },
+       {
+        "time": 9,
+        "value": 0.3
+       },
+       {
+        "time": 12,
+        "value": 0.4
+       },
+       {
+        "time": 18,
+        "value": 0.5
+       },
+       {
+        "time": 24,
+        "value": 0.4
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.1
+       },
+       {
+        "time": 3,
+        "value": 0.2
+       },
+       {
+        "time": 6,
+        "value": 0.2
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-37",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 4 batches, 4 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.5401
+       },
+       {
+        "time": 3,
+        "value": 99.5253
+       },
+       {
+        "time": 6,
+        "value": 99.8925
+       },
+       {
+        "time": 9,
+        "value": 98.5431
+       },
+       {
+        "time": 12,
+        "value": 97.7834
+       },
+       {
+        "time": 18,
+        "value": 96.8323
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 99.6097
+       },
+       {
+        "time": 3,
+        "value": 98.8461
+       },
+       {
+        "time": 6,
+        "value": 97.7508
+       },
+       {
+        "time": 9,
+        "value": 96.9496
+       },
+       {
+        "time": 12,
+        "value": 96.0969
+       },
+       {
+        "time": 18,
+        "value": 94.6458
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 99.6686
+       },
+       {
+        "time": 3,
+        "value": 98.4357
+       },
+       {
+        "time": 6,
+        "value": 98.5057
+       },
+       {
+        "time": 9,
+        "value": 97.7489
+       },
+       {
+        "time": 12,
+        "value": 96.2819
+       },
+       {
+        "time": 18,
+        "value": 94.8578
+       },
+       {
+        "time": 24,
+        "value": 93.1013
+       },
+       {
+        "time": 36,
+        "value": 90.4652
+       }
+      ]
+     },
+     {
+      "id": "B4",
+      "points": [
+       {
+        "time": 0,
+        "value": 100.5815
+       },
+       {
+        "time": 3,
+        "value": 100.0188
+       },
+       {
+        "time": 6,
+        "value": 100.4568
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  },
+  {
+   "id": "random-38",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random impurity, 4 batches, 3 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.297
+       },
+       {
+        "time": 3,
+        "value": 0.3
+       },
+       {
+        "time": 6,
+        "value": 0.351
+       },
+       {
+        "time": 9,
+        "value": 0.285
+       },
+       {
+        "time": 12,
+        "value": 0.382
+       },
+       {
+        "time": 18,
+        "value": 0.528
+       },
+       {
+        "time": 24,
+        "value": 0.6
+       },
+       {
+        "time": 36,
+        "value": 0.781
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.276
+       },
+       {
+        "time": 3,
+        "value": 0.373
+       },
+       {
+        "time": 6,
+        "value": 0.432
+       },
+       {
+        "time": 9,
+        "value": 0.52
+       },
+       {
+        "time": 12,
+        "value": 0.603
+       },
+       {
+        "time": 18,
+        "value": 0.744
+       },
+       {
+        "time": 24,
+        "value": 0.919
+       },
+       {
+        "time": 36,
+        "value": 1.221
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.15
+       },
+       {
+        "time": 3,
+        "value": 0.247
+       },
+       {
+        "time": 6,
+        "value": 0.288
+       },
+       {
+        "time": 3,
+        "value": 0.266
+       }
+      ]
+     },
+     {
+      "id": "B4",
+      "points": [
+       {
+        "time": 0,
+        "value": 0.078
+       },
+       {
+        "time": 3,
+        "value": 0.085
+       },
+       {
+        "time": 6,
+        "value": 0.094
+       },
+       {
+        "time": 9,
+        "value": 0.131
+       },
+       {
+        "time": 12,
+        "value": 0.19
+       },
+       {
+        "time": 18,
+        "value": 0.196
+       },
+       {
+        "time": 24,
+        "value": 0.259
+       }
+      ]
+     }
+    ],
+    "upperLimit": 1.0
+   }
+  },
+  {
+   "id": "random-39",
+   "algorithm": "estar.multiple-regression@1.0.0",
+   "about": "seeded random assay, 3 batches, 3 decimals",
+   "input": {
+    "batches": [
+     {
+      "id": "B1",
+      "points": [
+       {
+        "time": 0,
+        "value": 98.524
+       },
+       {
+        "time": 3,
+        "value": 99.202
+       },
+       {
+        "time": 6,
+        "value": 98.746
+       },
+       {
+        "time": 9,
+        "value": 97.822
+       },
+       {
+        "time": 12,
+        "value": 98.676
+       },
+       {
+        "time": 18,
+        "value": 98.161
+       },
+       {
+        "time": 24,
+        "value": 97.819
+       },
+       {
+        "time": 24,
+        "value": 95.748
+       }
+      ]
+     },
+     {
+      "id": "B2",
+      "points": [
+       {
+        "time": 0,
+        "value": 99.685
+       },
+       {
+        "time": 3,
+        "value": 98.755
+       },
+       {
+        "time": 6,
+        "value": 98.24
+       },
+       {
+        "time": 9,
+        "value": 98.566
+       },
+       {
+        "time": 12,
+        "value": 98.892
+       },
+       {
+        "time": 18,
+        "value": 96.977
+       },
+       {
+        "time": 24,
+        "value": 96.215
+       }
+      ]
+     },
+     {
+      "id": "B3",
+      "points": [
+       {
+        "time": 0,
+        "value": 98.306
+       },
+       {
+        "time": 3,
+        "value": 98.057
+       },
+       {
+        "time": 6,
+        "value": 97.879
+       },
+       {
+        "time": 9,
+        "value": 97.827
+       },
+       {
+        "time": 12,
+        "value": 97.979
+       },
+       {
+        "time": 18,
+        "value": 97.943
+       }
+      ]
+     }
+    ],
+    "lowerLimit": 95,
+    "upperLimit": 105
+   }
+  }
+ ]
+}

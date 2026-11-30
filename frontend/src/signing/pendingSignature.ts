@@ -5,10 +5,15 @@
  */
 
 export interface PendingSignature {
-  recordType: 'PRODUCT' | 'SPEC_VERSION' | 'PROTOCOL_VERSION';
+  recordType: 'PRODUCT' | 'SPEC_VERSION' | 'PROTOCOL_VERSION' | 'STUDY' | 'INVENTORY_ENTRY' | 'STUDY_TIMEPOINT' | 'EVALUATION' | 'GENERATED_REPORT';
   recordId: string;
   expectedVersion: number;
+  /** the signature comment, or the reason when terminating */
   comment: string;
+  /** what the signature is for; approving when absent */
+  action?: 'APPROVE' | 'TERMINATE' | 'DESTROY' | 'WITNESS' | 'REVIEW_RESULTS' | 'APPROVE_RESULTS';
+  /** what else the action needs after the round trip (e.g. the destruction details, the study of a witnessed entry) */
+  payload?: Record<string, unknown>;
   createdAt: number;
 }
 
@@ -45,6 +50,24 @@ export function takePendingSignature(
     const p = JSON.parse(raw) as PendingSignature;
     const fresh = now - p.createdAt <= MAX_AGE_MS;
     return fresh && p.recordType === recordType && p.recordId === recordId ? p : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Returns and removes the pending signature whatever its record, if it is still fresh (single use). */
+export function takeAnyPendingSignature(
+  now: number = Date.now(),
+  s: KeyValueStore | undefined = store(),
+): PendingSignature | undefined {
+  const raw = s?.getItem(KEY);
+  if (!raw) {
+    return undefined;
+  }
+  s?.removeItem(KEY);
+  try {
+    const p = JSON.parse(raw) as PendingSignature;
+    return now - p.createdAt <= MAX_AGE_MS ? p : undefined;
   } catch {
     return undefined;
   }
