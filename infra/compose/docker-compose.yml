@@ -6,6 +6,7 @@
 #   postgres  PostgreSQL 16, bootstrapped with arrheniq_* roles + database (passwords match application-local.yml)
 #   keycloak  test identity provider (OIDC) with realm "arrheniq-dev": stands in for Cognito / customer IdPs
 #   mailpit   catches outgoing email (notifications) with a web UI
+#   stats     the statistics engine arrheniq-stats (stats/, ADR 0002); build needs stats/uv.lock (uv lock)
 # Object storage (S3 with object lock) is added in the slice that first stores documents.
 # DEV ONLY: all passwords here are local test values. Never reuse them.
 name: arrheniq-local
@@ -42,6 +43,13 @@ services:
       - ./keycloak/arrheniq-dev-realm.json:/opt/keycloak/data/import/arrheniq-dev-realm.json:ro
       # ArrheniQ-branded sign-in page (realm loginTheme "arrheniq"); theme caching is off in start-dev
       - ./keycloak/themes/arrheniq:/opt/keycloak/themes/arrheniq:ro
+
+  stats:
+    build: ../../stats
+    environment:
+      ARQ_STATS_SECRET: local-stats-secret-0123456789abcdef   # DEV ONLY; same as application-local.yml
+    ports:
+      - "8090:8090"
 
   mailpit:
     image: axllent/mailpit:latest

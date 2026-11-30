@@ -47,6 +47,11 @@ server:
         same-site: lax
 
 arrheniq:
+  # the statistics engine arrheniq-stats (ADR 0002); the secret is shared with it, from the secret store
+  stats:
+    base-url: ${ARQ_STATS_URL:http://localhost:8090}
+    secret: ${ARQ_STATS_SECRET:}
+    timeout: 30s
   security:
     registration-id: arrheniq
     base-domain: ${ARQ_BASE_DOMAIN:}

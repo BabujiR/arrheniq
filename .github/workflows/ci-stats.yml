@@ -1,0 +1,58 @@
+# Statistics engine CI: unit and reference tests of arrheniq-stats, then the container build.
+# Traces: URS-VAL-001 (test evidence), ADR 0002, ADR 0011, ADR 0015.
+name: ci-stats
+
+on:
+  pull_request:
+    paths:
+      - "stats/**"
+      - ".github/workflows/ci-stats.yml"
+  push:
+    branches: [main]
+    paths:
+      - "stats/**"
+      - ".github/workflows/ci-stats.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-stats-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: pytest (Python 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: stats
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install (locked)
+        run: uv sync --locked
+
+      - name: Tests (OQ evidence input)
+        run: uv run pytest --junitxml=reports/pytest.xml
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stats-test-reports-${{ github.run_number }}
+          path: stats/reports/
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Container build
+        run: docker build -t arrheniq-stats:ci .

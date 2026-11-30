@@ -34,6 +34,8 @@ server:
         secure: false              # plain http on localhost only
 
 arrheniq:
+  stats:
+    secret: local-stats-secret-0123456789abcdef   # DEV ONLY; same value as infra/compose (service stats)
   notifications:
     email:
       enabled: true
