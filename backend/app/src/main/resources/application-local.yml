@@ -36,6 +36,13 @@ server:
 arrheniq:
   stats:
     secret: local-stats-secret-0123456789abcdef   # DEV ONLY; same value as infra/compose (service stats)
+  documents:                       # RustFS from infra/compose (service documents); console http://localhost:9001
+    endpoint: http://localhost:9000
+    access-key: arrheniq-local
+    secret-key: local-documents-secret            # DEV ONLY; same value as infra/compose
+    lock-mode: GOVERNANCE          # locally a developer can still clean up
+    retention-days: 1
+    create-bucket: true
   notifications:
     email:
       enabled: true

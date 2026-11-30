@@ -329,3 +329,14 @@ export const IconChart = (p: P) => (
     <circle cx="17" cy="8.5" r="1" />
   </Svg>
 );
+
+/** Report: a page with lines and a seal. */
+export const IconReport = (p: P) => (
+  <Svg name="report" {...p}>
+    <path className="d" d="M6 3.5h8.5l3.5 3.5v13.5H6z" />
+    <path d="M6 3.5h8.5l3.5 3.5v13.5H6z" />
+    <path d="M14.5 3.5V7H18" />
+    <path d="M8.5 10h7M8.5 13h7M8.5 16h3.5" />
+    <circle cx="15.5" cy="17" r="1.6" />
+  </Svg>
+);

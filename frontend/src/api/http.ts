@@ -69,6 +69,21 @@ export async function apiFile(path: string, body: unknown): Promise<{ blob: Blob
   return { blob: await response.blob(), filename: match?.[1] ?? 'download' };
 }
 
+/** A file from the API (GET): its bytes, the filename from Content-Disposition and the response headers. */
+export async function apiDownload(path: string): Promise<{ blob: Blob; filename: string; headers: Headers }> {
+  const response = await fetch(path, { method: 'GET', credentials: 'same-origin' });
+  if (!response.ok) {
+    const error = await toApiError(response);
+    if (response.status === 401) {
+      authProblemListener(error.code);
+    }
+    throw error;
+  }
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  const match = /filename="?([^";]+)"?/.exec(disposition);
+  return { blob: await response.blob(), filename: match?.[1] ?? 'download', headers: response.headers };
+}
+
 export async function api<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) {

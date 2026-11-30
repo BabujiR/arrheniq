@@ -173,12 +173,17 @@ class LocalEvaluationDemoData implements ApplicationRunner {
         return out;
     }
 
-    /** Initial to 12M pulled on their pull dates (back-entered, from the logbook). */
+    /**
+     * Initial to 12M pulled on their pull dates (back-entered, from the logbook); never before the on-stability date
+     * (a weekend rule can move the Initial pull date before it).
+     */
     private void pulled(UUID study) {
+        LocalDate start = studies.get(study).study().onStabilityDate();
         for (String label : LABELS) {
             StudyTimepointView tp = timepoint(study, label);
-            pulls.record(new PullService.Request(tp.pullDate(), List.of(new PullService.Item(tp.id(), tp.version(),
-                    null, null)), "Recorded from logbook STB-2025-11"));
+            LocalDate on = tp.pullDate().isBefore(start) ? start : tp.pullDate();
+            pulls.record(new PullService.Request(on, List.of(new PullService.Item(tp.id(), tp.version(), null,
+                    null)), "Recorded from logbook STB-2025-11"));
         }
     }
 

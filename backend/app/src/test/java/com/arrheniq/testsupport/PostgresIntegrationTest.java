@@ -6,6 +6,10 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -24,6 +28,8 @@ public abstract class PostgresIntegrationTest {
     protected static final String OWNER_PW = "it-owner";
     protected static final String APP_PW = "it-app";
     protected static final String PLATFORM_PW = "it-platform";
+    /** where the ITs' generated reports are stored (write-once files, one directory per test run) */
+    protected static final Path DOCUMENTS = documentsDirectory();
 
     @SuppressWarnings("resource")
     private static final GenericContainer<?> POSTGRES = new GenericContainer<>("postgres:16")
@@ -46,6 +52,9 @@ public abstract class PostgresIntegrationTest {
         // a stand-in statistics engine (the real one is tested in stats/)
         registry.add("arrheniq.stats.base-url", () -> StubStatsEngine.get().url());
         registry.add("arrheniq.stats.secret", () -> StubStatsEngine.SECRET);
+        // generated reports in a write-once directory instead of S3
+        registry.add("arrheniq.documents.store", () -> "filesystem");
+        registry.add("arrheniq.documents.path", () -> DOCUMENTS.toString());
         // OIDC client pointing at a non-routable IdP: tests never complete a real login, they only
         // check the redirects, and use a pre-built authentication for signed-in requests.
         String reg = "spring.security.oauth2.client.registration.arrheniq.";
@@ -130,6 +139,14 @@ public abstract class PostgresIntegrationTest {
             s.execute("REVOKE ALL ON DATABASE arrheniq FROM PUBLIC");
             s.execute("GRANT CONNECT ON DATABASE arrheniq TO arrheniq_app, arrheniq_platform");
             s.execute("REVOKE CREATE ON SCHEMA public FROM PUBLIC");
+        }
+    }
+
+    private static Path documentsDirectory() {
+        try {
+            return Files.createTempDirectory("arrheniq-it-documents");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 }

@@ -14,6 +14,7 @@ import { ReviewPage } from './pages/ReviewPage';
 import { EvaluationDetailPage } from './pages/EvaluationDetailPage';
 import { EvaluationsPage } from './pages/EvaluationsPage';
 import { NewEvaluationPage } from './pages/NewEvaluationPage';
+import { ReportsPage } from './pages/ReportsPage';
 import { ResultsEntryPage } from './pages/ResultsEntryPage';
 import { SchedulingSettingsPage } from './pages/SchedulingSettingsPage';
 import { StudiesPage } from './pages/StudiesPage';
@@ -169,6 +170,14 @@ const evaluationRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { signing?: string } => ({ signing: str(search.signing) }),
 });
 
+/** `?signing=1` marks the return from re-authentication (a report's signature). */
+const reportsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/reports',
+  component: ReportsPage,
+  validateSearch: (search: Record<string, unknown>): { signing?: string } => ({ signing: str(search.signing) }),
+});
+
 const schedulingSettingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/settings/scheduling',
@@ -199,6 +208,7 @@ const routeTree = rootRoute.addChildren([
     evaluationsRoute,
     newEvaluationRoute,
     evaluationRoute,
+    reportsRoute,
     schedulingSettingsRoute,
     testMethodsRoute,
     listsRoute,

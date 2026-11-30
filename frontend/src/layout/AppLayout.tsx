@@ -23,12 +23,12 @@ import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useSession } from '../auth/SessionProvider';
 import { logout } from '../auth/navigation';
 import { Logo } from '../brand/Logo';
-import { IconCalendar, IconCollapse, IconExpand, IconChart, IconFlag, IconHome, IconReview, IconList, IconLogout, IconMoon, IconProduct, IconPull, IconSettings, IconSpec, IconStudy, IconSun, IconTest } from '../components/icons';
+import { IconCalendar, IconCollapse, IconExpand, IconChart, IconFlag, IconReport, IconHome, IconReview, IconList, IconLogout, IconMoon, IconProduct, IconPull, IconSettings, IconSpec, IconStudy, IconSun, IconTest } from '../components/icons';
 import { CopyrightLine } from './Footer';
 import { NotificationBell } from './NotificationBell';
 
 interface NavItem {
-  to: '/' | '/studies' | '/pulls' | '/testing' | '/review' | '/flagged' | '/evaluations' | '/products' | '/specifications' | '/protocols' | '/test-methods' | '/lists' | '/settings/scheduling';
+  to: '/' | '/studies' | '/pulls' | '/testing' | '/review' | '/flagged' | '/evaluations' | '/reports' | '/products' | '/specifications' | '/protocols' | '/test-methods' | '/lists' | '/settings/scheduling';
   label: string;
   /** shown as a tooltip, so the menu stays compact */
   description: string;
@@ -49,6 +49,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { to: '/review', label: 'Review', description: 'Results to review and approve', icon: <IconReview size={20} />, permission: ['result.approve.l1', 'result.approve.final'] },
       { to: '/flagged', label: 'OOS / OOT', description: 'Flagged results and their investigations', icon: <IconFlag size={20} />, permission: 'result.view' },
       { to: '/evaluations', label: 'Evaluations', description: 'Regression and shelf life, signed', icon: <IconChart size={20} />, permission: ['evaluation.run', 'evaluation.sign'] },
+      { to: '/reports', label: 'Reports', description: 'Generated reports, stored and signed', icon: <IconReport size={20} />, permission: ['report.generate', 'report.sign'] },
     ],
   },
   {

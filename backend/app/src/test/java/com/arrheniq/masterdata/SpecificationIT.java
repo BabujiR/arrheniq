@@ -10,6 +10,9 @@ import com.arrheniq.kernel.tenancy.TenantContextHolder;
 import com.arrheniq.testsupport.PostgresIntegrationTest;
 import com.arrheniq.testsupport.Requirement;
 import jakarta.servlet.http.Cookie;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,12 +28,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -39,6 +44,7 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -116,7 +122,8 @@ class SpecificationIT extends PostgresIntegrationTest {
         String specId = first(ID, body(created));
         String v1 = first(FIRST_VERSION_ID, body(created));
 
-        // draft: two-sided assay with alert limits, its own OOT fall % and replicate limits, one-sided impurity (NMT 0.5 %), text limit for appearance
+        // draft: two-sided assay with alert limits, its own OOT fall % and replicate limits, one-sided impurity
+        // (NMT 0.5 %), text limit for appearance
         MvcResult saved = send(manager, put("/api/v1/spec-versions/" + v1), """
                 {"expectedVersion":0,"data":{"changeSummary":"Initial","tests":[
                   {"testMethodId":"%s","lowerLimit":90.0,"upperLimit":110.0,"alertLower":92,"alertUpper":108,
@@ -226,6 +233,78 @@ class SpecificationIT extends PostgresIntegrationTest {
                 "{\"expectedVersion\":0,\"reason\":\"Created for the wrong product\"}").getResponse().getStatus());
         assertEquals(404, call(manager, get("/api/v1/specifications/" + specId)).getResponse().getStatus());
         assertEquals(List.of("CREATE", "LOGICAL_DELETE"), actions(auditTrail("SPECIFICATION", UUID.fromString(specId))));
+    }
+
+    /**
+     * S6.1: an approved specification version as a report (URS-RPT-001..005): generated from the same service as the
+     * page, PDF/A with header and footer, stored write-once with its SHA-256 (every download checked), immutable in
+     * the database, signed by QA.
+     */
+    @Test
+    @Requirement({"URS-RPT-001", "URS-RPT-002", "URS-RPT-003", "URS-RPT-005"})
+    void aSpecificationVersionIsReportedStoredWriteOnceAndSigned() throws Exception {
+        String v1 = newSpec("SPEC-RPT");
+        assertEquals(200, send(manager, put("/api/v1/spec-versions/" + v1), """
+                {"expectedVersion":0,"data":{"changeSummary":"Initial","tests":[
+                  {"testMethodId":"%s","lowerLimit":95.0,"upperLimit":105.0,"varianceLowerPct":2},
+                  {"testMethodId":"%s","upperLimit":0.5},
+                  {"testMethodId":"%s","textLimit":"White tablet"}]}}"""
+                .formatted(assay, impurity, appearance)).getResponse().getStatus());
+        assertEquals(200, send(manager, post("/api/v1/spec-versions/" + v1 + "/submit"), "{\"expectedVersion\":1}")
+                .getResponse().getStatus());
+        assertEquals(200, approve(approver, v1, 2).getResponse().getStatus());
+
+        String generate = "{\"reportCode\":\"SPECIFICATION\",\"parameters\":{\"specVersionId\":\"" + v1 + "\"}}";
+        assertEquals(400, send(manager, post("/api/v1/reports"), "{\"reportCode\":\"NO_SUCH\"}").getResponse()
+                .getStatus());
+        int otherSite = send(managerS2, post("/api/v1/reports"), generate).getResponse().getStatus();
+        assertTrue(otherSite == 403 || otherSite == 404, "not visible at S2: " + otherSite);
+        MvcResult made = send(manager, post("/api/v1/reports"), generate);
+        assertEquals(200, made.getResponse().getStatus(), body(made));
+        String report = body(made);
+        Matcher number = Pattern.compile("\"documentNumber\":\"(RPT-\\d{4}-\\d{6})\"").matcher(report);
+        assertTrue(number.find() && report.contains("\"status\":\"COMPLETED\"")
+                && report.contains("\"reportCode\":\"SPECIFICATION\"") && report.contains("\"canSign\":false"),
+                report);
+        String id = first(ID, report);
+
+        MvcResult file = call(manager, get("/api/v1/reports/" + id + "/file"));
+        assertEquals(200, file.getResponse().getStatus());
+        byte[] pdf = file.getResponse().getContentAsByteArray();
+        String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(pdf));
+        assertTrue(new String(pdf, 0, 5, StandardCharsets.ISO_8859_1).equals("%PDF-")
+                && sha.equals(file.getResponse().getHeader("X-Content-SHA256"))
+                && report.contains("\"sha256\":\"" + sha + "\""), "the download is the stored document");
+        String text;
+        try (PDDocument doc = Loader.loadPDF(pdf)) {
+            text = new PDFTextStripper().getText(doc).replaceAll("\\s+", " ");
+            assertNotNull(doc.getDocumentCatalog().getMetadata(), "PDF/A metadata");
+        }
+        assertTrue(text.contains(number.group(1)) && text.contains("SPEC-RPT") && text.contains("95.0 – 105.0 %LC")
+                && text.contains("NMT 0.50 %") && text.contains("fall ≥ 2 %") && text.contains("Page 1 of 1")
+                && text.contains("Generated by Sam Manager") && text.contains("Quinn Approver"), text);
+
+        SQLException immutable = assertThrows(SQLException.class, () -> {
+            try (Connection c = tenantOwnerConnection();
+                 PreparedStatement u = c.prepareStatement(
+                         "UPDATE app.generated_report SET title = 'changed' WHERE id = '" + id + "'")) {
+                u.executeUpdate();
+                c.commit();
+            }
+        });
+        assertTrue(immutable.getMessage().contains("ARQ-RPT-001"), immutable.getMessage());
+
+        SecurityTestSupport.grantSigningReauth(approver.session(), tenant, approver.id(), "GENERATED_REPORT",
+                UUID.fromString(id), 0);
+        MvcResult signed = send(approver, post("/api/v1/reports/" + id + "/sign"),
+                "{\"expectedVersion\":0,\"comment\":\"Checked against the specification\"}");
+        assertEquals(200, signed.getResponse().getStatus(), body(signed));
+        assertTrue(body(signed).contains("\"status\":\"SIGNED\"") && body(signed).contains("\"meaning\":\"APPROVED\""),
+                body(signed));
+        assertTrue(body(call(approver, get("/api/v1/reports"))).contains(id));
+        assertEquals("[]", body(call(managerS2, get("/api/v1/reports"))), "other site");
+        assertEquals(List.of("REPORT_GENERATE", "EXPORT", "SIGN", "REPORT_SIGN"),
+                actions(auditTrail("GENERATED_REPORT", UUID.fromString(id))));
     }
 
     // ------------------------------------------------------------------ helpers

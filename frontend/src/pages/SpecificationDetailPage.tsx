@@ -27,7 +27,9 @@ import type { Signature, SpecTest, SpecVersionDetails } from '../api/types';
 import { useSession } from '../auth/SessionProvider';
 import { goToReauth } from '../auth/navigation';
 import { formatInstant, label } from '../components/format';
-import { IconArchive, IconEdit, IconPlus, IconReject, IconSend, IconSignature, IconSpec } from '../components/icons';
+import { IconArchive, IconEdit, IconPlus, IconReject, IconReport, IconSend, IconSignature, IconSpec } from '../components/icons';
+import { reportKeys, reportsApi } from '../api/reports';
+import { downloadReport } from '../reporting/download';
 import { notifyError, notifySuccess } from '../components/notify';
 import { ReasonModal } from '../components/ReasonModal';
 import { StatusBadge } from '../components/StatusBadge';
@@ -149,6 +151,18 @@ export function SpecificationDetailPage() {
       }
       notifyError(error);
     },
+  });
+  const report = useMutation({
+    mutationFn: async (versionId: string) => {
+      const r = await reportsApi.generate('SPECIFICATION', { specVersionId: versionId });
+      await downloadReport(r);
+      return r;
+    },
+    onSuccess: (r) => {
+      void queryClient.invalidateQueries({ queryKey: reportKeys.all });
+      notifySuccess(`${r.documentNumber} generated and stored; it is also under Reports`);
+    },
+    onError: notifyError,
   });
   const newVersion = useMutation({
     mutationFn: () => specificationsApi.newVersion(specId),
@@ -398,6 +412,14 @@ export function SpecificationDetailPage() {
                               onClick={() => setReasonAction('retire')}>
                         Retire
                       </Button>
+                    )}
+                    {can('report.generate') && !editable && (
+                      <Tooltip label="Generates the specification summary as PDF, stored under a document number">
+                        <Button variant="default" leftSection={<IconReport />} loading={report.isPending}
+                                onClick={() => report.mutate(v.id)}>
+                          Report (PDF)
+                        </Button>
+                      </Tooltip>
                     )}
                   </Group>
                 </Group>
