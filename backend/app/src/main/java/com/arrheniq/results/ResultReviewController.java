@@ -1,5 +1,6 @@
 package com.arrheniq.results;
 
+import com.arrheniq.kernel.security.AuthenticatedOnly;
 import com.arrheniq.kernel.security.ReauthGuard;
 import jakarta.servlet.http.HttpSession;
 import org.jspecify.annotations.Nullable;
@@ -31,6 +32,8 @@ public class ResultReviewController {
         this.reauth = reauth;
     }
 
+    /** Signed-in users; the service lists only what the user may review or approve at their sites. */
+    @AuthenticatedOnly
     @GetMapping("/api/v1/review")
     public List<ResultReviewService.QueueItem> queue() {
         return review.queue();
@@ -52,6 +55,7 @@ public class ResultReviewController {
     }
 
     /** {@code {"results":[{"resultId":"…","expectedVersion":4}],"reason":"…"}} */
+    @AuthenticatedOnly      // result.approve.l1 or result.approve.final at the site, checked by the service
     @PostMapping("/api/v1/study-timepoints/{id}/reject-results")
     public ResultEntryService.TimepointResults reject(@PathVariable("id") UUID id,
                                                       @RequestBody ResultReviewService.Rejection body) {
