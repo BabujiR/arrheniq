@@ -22,6 +22,7 @@ Algorithms:
 | `summary.stats@1.0.0` | n, mean, SD, RSD, min, max per group (URS-EVA-007) |
 | `q1e.single-regression@1.0.0` | single-batch regression, confidence band, shelf-life crossing (URS-EVA-001) |
 | `q1e.poolability@1.0.0` | multi-batch ANCOVA (slopes, then intercepts, α = 0.25), model choice, per-batch bands and crossings (URS-EVA-002) |
+| `estar.single-regression@1.0.0`, `estar.multiple-regression@1.0.0` | eSTAR parity mode, checked against eSTAR's own code (URS-EVA-010; `validation/legacy/`) |
 | `q1e.shelf-life@1.0.0` | regression or poolability, ICH Q1E extrapolation limit by scenario, proposed shelf life rounded down (URS-EVA-003) |
 
 ## Validation
