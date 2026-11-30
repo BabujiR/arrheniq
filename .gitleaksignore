@@ -1,0 +1,2 @@
+# Reviewed 30 Nov 2026: test fixture JWT made with the dev-only local stats secret, expired in 2026; not a credential.
+461283c21f0983b09f96e3f0aabc7e91b64e3066:stats/tests/test_auth.py:jwt:8
