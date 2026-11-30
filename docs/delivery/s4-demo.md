@@ -43,10 +43,12 @@ itself when it auto-pulled.”
 
 **2. Enter results (aanalyst, 2½ min).** Click the P-2611 3M row: one card per planned test with its
 specification. Assay: type `99,1` and **Save draft**: refused, the decimal comma is pointed at the field. Type
-`99.1` and `99.6`, save: the reportable result is 99.4 (unrounded 99.35, rounded half up to the specification's one
-decimal). Total impurities: `<LOQ`: the reportable result is “&lt;LOQ”. Appearance: `Conforms`. **Submit for
-review** on each. *Say:* “The server calculates and rounds, not the browser; eSTAR rounded in binary floating point
-and gave 1.00 for 1.005. A qualified replicate is left out of the mean and the result is marked mixed.” The assay
+`99.1` and `<LOQ`, save: the reportable result is 99.1 and the card is marked **mixed** (the qualified replicate is
+left out of the mean). Now type `99.1` and `99.6`, save: the reportable result is 99.4 (unrounded 99.35, rounded
+half up to the specification's one decimal). Total impurities: `<LOQ`: the reportable result is “&lt;LOQ”, a
+qualifier, not a number. Appearance: `Conforms`. **Submit for review** on each (Rita is told there are results to
+review). *Say:* “The server calculates and rounds, not the browser; eSTAR rounded in binary floating point and gave
+1.00 for 1.005." The assay
 shows no trend: it is the first result of this study (the initial came from release testing).
 
 **3. The flags (aanalyst, 2 min).** Open P-2604 6M (Testing, or the study's schedule). The assay is red with

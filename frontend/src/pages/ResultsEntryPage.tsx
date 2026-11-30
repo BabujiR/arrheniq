@@ -235,7 +235,7 @@ function ResultCard({ timepoint, result: r, selected, toggle }: {
               </Text>
             </Table.Td>
             <Table.Td>
-              <Group gap="xs" wrap="wrap">
+              <Group gap="xs" wrap="wrap" align="flex-start">
                 {values.map((v, i) => (
                   <TextInput
                     key={i}
@@ -244,7 +244,7 @@ function ResultCard({ timepoint, result: r, selected, toggle }: {
                     placeholder={`#${i + 1}`}
                     value={v}
                     disabled={!editable}
-                    error={errors[`replicates[${i}]`] ?? replicateOut(r, i, v)}
+                    error={!!errors[`replicates[${i}]`] || replicateOut(r, i, v)}
                     onChange={(e) => {
                       const next = [...values];
                       next[i] = e.currentTarget.value;
@@ -257,6 +257,14 @@ function ResultCard({ timepoint, result: r, selected, toggle }: {
                 <Text size="xs" c="dimmed" mt={4}>
                   Numbers (negative allowed), or &lt;LOQ, &lt;LOD, ND, NT, NA, &lt;0.05, &gt;100
                 </Text>
+              )}
+              {values.map((_, i) =>
+                errors[`replicates[${i}]`] ? (
+                  <Text key={i} size="xs" c="red" mt={4}>
+                    {values.length > 1 ? `Replicate ${i + 1}: ` : ''}
+                    {errors[`replicates[${i}]`]}
+                  </Text>
+                ) : null,
               )}
               {errors.replicates && (
                 <Text size="xs" c="red">

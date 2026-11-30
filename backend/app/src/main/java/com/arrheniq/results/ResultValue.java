@@ -16,6 +16,7 @@ public record ResultValue(@Nullable BigDecimal number, @Nullable String qualifie
 
     private static final Pattern NUMBER = Pattern.compile("[-+]?(\\d+(\\.\\d*)?|\\.\\d+)");
     private static final Pattern BOUND = Pattern.compile("([<>])\\s*([-+]?(\\d+(\\.\\d*)?|\\.\\d+))");
+    private static final Pattern DECIMAL_COMMA = Pattern.compile("[-+]?\\d+,\\d+");
 
     /** Parses a numeric test's replicate; throws {@link IllegalArgumentException} with a readable message. */
     public static ResultValue numeric(String input) {
@@ -48,6 +49,10 @@ public record ResultValue(@Nullable BigDecimal number, @Nullable String qualifie
                 if (m.matches()) {
                     return new ResultValue(new BigDecimal(m.group(2)), m.group(1).equals("<") ? "LT" : "GT", null,
                             raw);
+                }
+                if (DECIMAL_COMMA.matcher(raw).matches()) {
+                    throw new IllegalArgumentException("'" + raw + "': use a point as the decimal separator ("
+                            + raw.replace(',', '.') + ")");
                 }
                 throw new IllegalArgumentException("'" + raw + "' is not a number or a qualifier"
                         + " (<LOQ, <LOD, ND, NT, NA, <x, >x)");
