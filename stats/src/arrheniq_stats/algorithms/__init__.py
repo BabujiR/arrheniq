@@ -1,3 +1,3 @@
 """The algorithms; importing this package registers them all."""
 
-from . import summary  # noqa: F401
+from . import regression, summary  # noqa: F401

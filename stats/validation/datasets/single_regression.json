@@ -1,0 +1,52 @@
+{
+  "about": "Reference datasets for q1e.single-regression (URS-EVA-001). Times in months. Checked by tests/test_regression.py against an independent NumPy calculation, and by validation/r/single_regression.R against R (lm, predict, uniroot).",
+  "datasets": [
+    {
+      "id": "assay-decreasing",
+      "about": "Assay of a tablet at 25 °C/60 % RH, specification 95.0-105.0 %LC: a steady decrease; two-sided bounds (both limits).",
+      "input": {"points": [{"time": 0, "value": 100.2}, {"time": 3, "value": 99.8}, {"time": 6, "value": 99.5},
+                           {"time": 9, "value": 98.9}, {"time": 12, "value": 98.6}, {"time": 18, "value": 97.9}],
+                "lowerLimit": 95.0, "upperLimit": 105.0}
+    },
+    {
+      "id": "assay-one-sided",
+      "about": "The same results with only the lower limit: one-sided 95 %.",
+      "input": {"points": [{"time": 0, "value": 100.2}, {"time": 3, "value": 99.8}, {"time": 6, "value": 99.5},
+                           {"time": 9, "value": 98.9}, {"time": 12, "value": 98.6}, {"time": 18, "value": 97.9}],
+                "lowerLimit": 95.0}
+    },
+    {
+      "id": "impurity-increasing",
+      "about": "Total impurities, specification not more than 1.0 %: an increase with replicates at some times.",
+      "input": {"points": [{"time": 0, "value": 0.10}, {"time": 3, "value": 0.15}, {"time": 3, "value": 0.17},
+                           {"time": 6, "value": 0.22}, {"time": 9, "value": 0.30}, {"time": 12, "value": 0.33},
+                           {"time": 12, "value": 0.37}, {"time": 18, "value": 0.49}, {"time": 24, "value": 0.58}],
+                "upperLimit": 1.0}
+    },
+    {
+      "id": "stable-far-crossing",
+      "about": "pH with no trend inside 3.0-4.5: the band widens with time and meets a limit only far beyond the data (why ICH Q1E limits extrapolation, S5.3).",
+      "input": {"points": [{"time": 0, "value": 3.8}, {"time": 6, "value": 3.9}, {"time": 12, "value": 3.8},
+                           {"time": 24, "value": 3.9}, {"time": 36, "value": 3.8}],
+                "lowerLimit": 3.0, "upperLimit": 4.5}
+    },
+    {
+      "id": "no-crossing",
+      "about": "A preservative content that rises slightly, lower limit only: the lower band moves away from the limit and never meets it.",
+      "input": {"points": [{"time": 0, "value": 3.00}, {"time": 6, "value": 3.21}, {"time": 12, "value": 3.39},
+                           {"time": 18, "value": 3.61}, {"time": 24, "value": 3.80}], "lowerLimit": 2.5}
+    },
+    {
+      "id": "fails-at-start",
+      "about": "A batch whose band is already below the lower limit at time 0.",
+      "input": {"points": [{"time": 0, "value": 95.3}, {"time": 3, "value": 94.1}, {"time": 6, "value": 95.0},
+                           {"time": 9, "value": 93.8}], "lowerLimit": 95.0}
+    },
+    {
+      "id": "three-points-90",
+      "about": "The minimum of three results, at 90 % one-sided confidence.",
+      "input": {"points": [{"time": 0, "value": 101.0}, {"time": 6, "value": 99.6}, {"time": 12, "value": 98.9}],
+                "lowerLimit": 95.0, "confidence": 0.90, "at": [0, 6, 12, 24, 36]}
+    }
+  ]
+}

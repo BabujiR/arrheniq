@@ -15,7 +15,20 @@ version); pure functions (no clock, randomness or I/O); invalid or insufficient 
 never a silent default (URS-EVA-004); exact decimal input, ArrheniQ canonical JSON v1 for hashing (the same bytes as
 the app's `CanonicalJson`).
 
-Algorithms: `summary.stats@1.0.0` (URS-EVA-007). Regression, poolability and shelf life follow in S5.2–S5.4.
+Algorithms:
+
+| Algorithm | Requirements |
+|---|---|
+| `summary.stats@1.0.0` | n, mean, SD, RSD, min, max per group (URS-EVA-007) |
+| `q1e.single-regression@1.0.0` | single-batch regression, confidence band, shelf-life crossing (URS-EVA-001) |
+
+## Validation
+
+`validation/datasets/` holds the reference datasets; `validation/expected/` the engine's outputs for them
+(`uv run python validation/export.py`; a test fails if they are stale). The pytest suite checks every number against
+an independent calculation; `validation/r/*.R` checks the same outputs against R (`Rscript
+validation/r/single_regression.R`, needs R and jsonlite) for the 1e-8 acceptance criterion of URS-EVA-001. Keep the
+R console output as OQ evidence.
 
 ## Develop
 
