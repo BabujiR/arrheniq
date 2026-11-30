@@ -649,7 +649,7 @@ class StudyIT extends PostgresIntegrationTest {
         String entryId = first(ID, entry);
 
         assertTrue(body(call(approver, get("/api/v1/destructions/awaiting-my-witness"))).contains(entryId));
-        assertTrue(body(call(manager, get("/api/v1/destructions/awaiting-my-witness"))).equals("[]"));
+        assertEquals("[]", body(call(manager, get("/api/v1/destructions/awaiting-my-witness"))));
         assertEquals(403, send(manager, post("/api/v1/inventory-entries/" + entryId + "/witness"), "{}")
                 .getResponse().getStatus(), "only the named witness signs");
         SecurityTestSupport.grantSigningReauth(approver.session(), tenant, approver.id(), "INVENTORY_ENTRY",
@@ -781,7 +781,7 @@ class StudyIT extends PostgresIntegrationTest {
         reminders.run(tenant, today.plusDays(2));                 // one day after the pull, testing hasn't started
         assertTrue(body(call(analyst, get("/api/v1/notifications"))).contains("Testing not started: " + code
                 + " Initial"));
-        assertTrue(!body(call(manager, get("/api/v1/notifications"))).contains("Testing not started"),
+        assertFalse(body(call(manager, get("/api/v1/notifications"))).contains("Testing not started"),
                 "testing reminders go to who enters results");
 
         assertEquals(403, startTesting(manager, today, initial, 1).getResponse().getStatus(), "managers don't test");
@@ -1138,7 +1138,7 @@ class StudyIT extends PostgresIntegrationTest {
         engine.answer = "{\"proposedShelfLife\":24,\"estimate\":{\"time\":31.25}}";
         String completed = body(send(statistician, post("/api/v1/evaluations"), run));
         assertTrue(completed.contains("\"status\":\"COMPLETED\"") && completed.contains("\"algorithm\":\"q1e.shelf-life\"")
-                && completed.contains("\"proposedShelfLife\":24") && completed.contains("\"canSign\":false"), completed);
+                && completed.contains("\"proposedShelfLife\": 24") && completed.contains("\"canSign\":false"), completed);
         assertTrue(engine.lastBody.contains("\"batches\":[{\"id\":\"LOT-001\",\"points\":[{\"time\":0,\"value\":100}")
                 && engine.lastBody.contains("\"timePoints\":[0,3,6]"), engine.lastBody);
         Matcher hash = Pattern.compile("\"inputHash\":\"([0-9a-f]{64})\"").matcher(completed);
