@@ -241,7 +241,7 @@ function ResultCard({ timepoint, result: r, selected, toggle }: {
                     key={i}
                     size="xs"
                     w={r.format === 'TEXT' ? 260 : 110}
-                    placeholder={`#${i + 1}`}
+                    placeholder={r.format === 'TEXT' ? 'What you observe, e.g. Conforms' : `#${i + 1}`}
                     value={v}
                     disabled={!editable}
                     error={!!errors[`replicates[${i}]`] || replicateOut(r, i, v)}
@@ -257,6 +257,19 @@ function ResultCard({ timepoint, result: r, selected, toggle }: {
                 <Text size="xs" c="dimmed" mt={4}>
                   Numbers (negative allowed), or &lt;LOQ, &lt;LOD, ND, NT, NA, &lt;0.05, &gt;100
                 </Text>
+              )}
+              {editable && r.format === 'TEXT' && (
+                <Group gap={6} mt={4}>
+                  <Text size="xs" c="dimmed">
+                    Compare with the specification above and record what you observe:
+                  </Text>
+                  {['Conforms', 'Does not conform'].map((option) => (
+                    <Button key={option} size="compact-xs" variant="light"
+                            onClick={() => setValues(values.map((v, i) => (i === 0 ? option : v)))}>
+                      {option}
+                    </Button>
+                  ))}
+                </Group>
               )}
               {values.map((_, i) =>
                 errors[`replicates[${i}]`] ? (
