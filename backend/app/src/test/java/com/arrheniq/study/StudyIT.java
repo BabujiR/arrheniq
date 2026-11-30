@@ -10,6 +10,7 @@ import com.arrheniq.kernel.tenancy.TenantContextHolder;
 import com.arrheniq.scheduling.PullReminders;
 import com.arrheniq.testsupport.PostgresIntegrationTest;
 import com.arrheniq.testsupport.Requirement;
+import com.arrheniq.testsupport.StubStatsEngine;
 import jakarta.servlet.http.Cookie;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -1089,6 +1090,87 @@ class StudyIT extends PostgresIntegrationTest {
         }
         List<String> signed = auditTrail("STUDY_TIMEPOINT", UUID.fromString(initial));
         assertEquals(2, signed.stream().filter(a -> a.startsWith("SIGN")).count(), signed.toString());
+    }
+
+    /**
+     * S5.5: approved results become an evaluation: the choices and data offered, the input snapshot sent to the
+     * statistics engine with its hash, the output stored (or the engine's refusal, FAILED), immutable, and signed by
+     * someone other than who ran it.
+     */
+    @Test
+    @Requirement({"URS-EVA-001", "URS-EVA-004", "URS-EVA-005", "URS-EVA-010"})
+    void approvedResultsAreEvaluatedStoredImmutablyAndSigned() throws Exception {
+        StubStatsEngine engine = StubStatsEngine.get();
+        Actor analyst = actor("ana", "Ann Analyst", List.of(role("ANALYST", "S1")));
+        Actor reviewer = actor("rev", "Rita Reviewer", List.of(role("REVIEWER_L1", "S1")));
+        Actor statistician = actor("sta", "Stan Statistician", List.of(role("STATISTICIAN", "S1")));
+        LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
+        String study = approvedStudy(protocolWithUnits(), "CH-02", today.minusDays(1));
+        String[][] plan = {{"Initial", "\"99.8\", \"100.2\"", null},
+                           {"3M", "\"98.9\", \"99.3\"", "Pulled early for the evaluation"}};
+        for (String[] step : plan) {
+            String tp = timepoint(study, step[0]);
+            ok(pull(manager, today, tp, 0, null, null, step[2]));
+            ok(startTesting(analyst, today, tp, 1));
+            String path = "/api/v1/study-timepoints/" + tp + "/results";
+            String result = first(ID, body(call(analyst, get(path))));
+            ok(saveResult(analyst, result, 0, step[1], today));
+            ok(send(analyst, post("/api/v1/test-results/" + result + "/submit"), "{\"expectedVersion\":1}"));
+            ok(sign(reviewer, "review", tp, version(body(call(reviewer, get(path)))), result, 2));
+            ok(sign(approver, "approve-results", tp, version(body(call(approver, get(path)))), result, 3));
+        }
+
+        String choices = body(call(statistician, get("/api/v1/evaluations/choices")));
+        assertTrue(choices.contains("\"testCode\":\"ASSAY\"") && choices.contains("\"results\":2")
+                && choices.contains("\"conditionCode\":\"40C75RH\""), choices);
+        String data = body(call(statistician, get("/api/v1/evaluations/data?productId=" + product + "&testMethodId="
+                + assay + "&conditionCode=40C75RH")));
+        assertTrue(data.contains("\"lotNumber\":\"LOT-001\"") && data.contains("\"time\":0")
+                && data.contains("\"time\":3") && data.contains("\"lowerLimit\":95"), data);
+        assertTrue(body(call(statistician, get("/api/v1/evaluations/engine"))).contains("\"available\":true"));
+
+        String run = """
+                {"productId":"%s","testMethodId":"%s","conditionCode":"40C75RH","studyIds":["%s"],"mode":"Q1E",
+                 "storage":"ROOM_TEMPERATURE","acceleratedSignificantChange":false,"longTermLittleChange":false,
+                 "statisticalAnalysis":true}""".formatted(product, assay, study);
+        assertEquals(403, send(analyst, post("/api/v1/evaluations"), run).getResponse().getStatus());
+        engine.status = 200;
+        engine.answer = "{\"proposedShelfLife\":24,\"estimate\":{\"time\":31.25}}";
+        String completed = body(send(statistician, post("/api/v1/evaluations"), run));
+        assertTrue(completed.contains("\"status\":\"COMPLETED\"") && completed.contains("\"algorithm\":\"q1e.shelf-life\"")
+                && completed.contains("\"proposedShelfLife\":24") && completed.contains("\"canSign\":false"), completed);
+        assertTrue(engine.lastBody.contains("\"batches\":[{\"id\":\"LOT-001\",\"points\":[{\"time\":0,\"value\":100}")
+                && engine.lastBody.contains("\"timePoints\":[0,3,6]"), engine.lastBody);
+        Matcher hash = Pattern.compile("\"inputHash\":\"([0-9a-f]{64})\"").matcher(completed);
+        assertTrue(hash.find() && engine.lastBody.contains(hash.group(1)), "the engine got the stored input");
+        String evaluation = first(ID, completed);
+
+        engine.status = 422;
+        engine.answer = "[{\"code\":\"INSUFFICIENT_DATA\",\"message\":\"at least 3 results\",\"field\":\"points\"}]";
+        String failed = body(send(statistician, post("/api/v1/evaluations"), run.replace("\"Q1E\"", "\"ESTAR\"")));
+        assertTrue(failed.contains("\"status\":\"FAILED\"") && failed.contains("INSUFFICIENT_DATA")
+                && failed.contains("\"algorithm\":\"estar.single-regression\"") && failed.contains("\"parityMode\":true"),
+                failed);
+        engine.status = 200;
+
+        String signPath = "/api/v1/evaluations/" + evaluation + "/sign";
+        SecurityTestSupport.grantSigningReauth(statistician.session(), tenant, statistician.id(), "EVALUATION",
+                UUID.fromString(evaluation), 0);
+        assertEquals(403, send(statistician, post(signPath), "{\"expectedVersion\":0}").getResponse().getStatus(),
+                "not who ran it");
+        SecurityTestSupport.grantSigningReauth(approver.session(), tenant, approver.id(), "EVALUATION",
+                UUID.fromString(evaluation), 0);
+        String signed = body(send(approver, post(signPath), "{\"expectedVersion\":0,\"comment\":\"Reviewed\"}"));
+        assertTrue(signed.contains("\"status\":\"SIGNED\"") && signed.contains("\"meaning\":\"APPROVED\""), signed);
+        assertTrue(body(call(approver, get("/api/v1/evaluations"))).contains(evaluation));
+        assertEquals("[]", body(call(managerS2, get("/api/v1/evaluations"))), "other site");
+
+        SQLException immutable = assertThrows(SQLException.class, () -> ownerSql(
+                "UPDATE app.evaluation SET output = '{}' WHERE id = '" + evaluation + "'"));
+        assertTrue(immutable.getMessage().contains("ARQ-EVA-001"), immutable.getMessage());
+        List<String> trail = auditTrail("EVALUATION", UUID.fromString(evaluation));
+        assertTrue(trail.stream().anyMatch(a -> a.startsWith("EVALUATION_RUN"))
+                && trail.stream().anyMatch(a -> a.startsWith("EVALUATION_SIGN")), trail.toString());
     }
 
     private static long version(String timepointResults) {

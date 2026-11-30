@@ -43,6 +43,9 @@ public abstract class PostgresIntegrationTest {
         registry.add("spring.flyway.password", () -> OWNER_PW);
         // tests run the reminder job themselves, with a chosen date
         registry.add("arrheniq.notifications.scheduler.enabled", () -> "false");
+        // a stand-in statistics engine (the real one is tested in stats/)
+        registry.add("arrheniq.stats.base-url", () -> StubStatsEngine.get().url());
+        registry.add("arrheniq.stats.secret", () -> StubStatsEngine.SECRET);
         // OIDC client pointing at a non-routable IdP: tests never complete a real login, they only
         // check the redirects, and use a pre-built authentication for signed-in requests.
         String reg = "spring.security.oauth2.client.registration.arrheniq.";

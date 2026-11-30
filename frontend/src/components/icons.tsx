@@ -317,3 +317,15 @@ export const IconFlag = (p: P) => (
     <path d="M6 3v18" />
   </Svg>
 );
+
+/** Evaluation: a regression line through data points over a confidence band. */
+export const IconChart = (p: P) => (
+  <Svg name="chart" {...p}>
+    <path className="d" d="M4 9.5 20 5v6L4 15.5z" />
+    <path d="M4 4v16h16" />
+    <path d="m4 12.5 16-4.5" />
+    <circle cx="8" cy="11" r="1" />
+    <circle cx="13" cy="10.5" r="1" />
+    <circle cx="17" cy="8.5" r="1" />
+  </Svg>
+);

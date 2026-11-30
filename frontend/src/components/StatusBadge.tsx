@@ -27,6 +27,8 @@ const COLORS: Record<string, string> = {
   REJECTED: 'red',
   NOT_TESTED: 'gray',
   TERMINATED: 'red',
+  SIGNED: 'teal',
+  FAILED: 'red',
 };
 
 export function StatusBadge({ status }: { status: string }) {

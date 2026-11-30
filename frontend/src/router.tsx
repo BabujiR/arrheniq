@@ -11,6 +11,9 @@ import { TestingPage } from './pages/TestingPage';
 import { FlaggedResultsPage } from './pages/FlaggedResultsPage';
 import { ImportResultsPage } from './pages/ImportResultsPage';
 import { ReviewPage } from './pages/ReviewPage';
+import { EvaluationDetailPage } from './pages/EvaluationDetailPage';
+import { EvaluationsPage } from './pages/EvaluationsPage';
+import { NewEvaluationPage } from './pages/NewEvaluationPage';
 import { ResultsEntryPage } from './pages/ResultsEntryPage';
 import { SchedulingSettingsPage } from './pages/SchedulingSettingsPage';
 import { StudiesPage } from './pages/StudiesPage';
@@ -156,6 +159,16 @@ const resultsRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { signing?: string } => ({ signing: str(search.signing) }),
 });
 
+const evaluationsRoute = createRoute({ getParentRoute: () => appRoute, path: '/evaluations', component: EvaluationsPage });
+const newEvaluationRoute = createRoute({ getParentRoute: () => appRoute, path: '/evaluations/new', component: NewEvaluationPage });
+/** `?signing=1` marks the return from re-authentication (the evaluation's signature). */
+const evaluationRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/evaluations/$evaluationId',
+  component: EvaluationDetailPage,
+  validateSearch: (search: Record<string, unknown>): { signing?: string } => ({ signing: str(search.signing) }),
+});
+
 const schedulingSettingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/settings/scheduling',
@@ -183,6 +196,9 @@ const routeTree = rootRoute.addChildren([
     flaggedRoute,
     importResultsRoute,
     reviewRoute,
+    evaluationsRoute,
+    newEvaluationRoute,
+    evaluationRoute,
     schedulingSettingsRoute,
     testMethodsRoute,
     listsRoute,

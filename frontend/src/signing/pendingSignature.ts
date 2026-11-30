@@ -5,7 +5,7 @@
  */
 
 export interface PendingSignature {
-  recordType: 'PRODUCT' | 'SPEC_VERSION' | 'PROTOCOL_VERSION' | 'STUDY' | 'INVENTORY_ENTRY' | 'STUDY_TIMEPOINT';
+  recordType: 'PRODUCT' | 'SPEC_VERSION' | 'PROTOCOL_VERSION' | 'STUDY' | 'INVENTORY_ENTRY' | 'STUDY_TIMEPOINT' | 'EVALUATION';
   recordId: string;
   expectedVersion: number;
   /** the signature comment, or the reason when terminating */
