@@ -15,8 +15,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.2.0",
-    "@fontsource/space-grotesk": "^5.0.0",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
     "@mantine/core": "^9.6.0",
     "@mantine/form": "^9.6.0",
     "@mantine/hooks": "^9.6.0",
